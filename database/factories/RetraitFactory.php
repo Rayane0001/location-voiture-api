@@ -20,14 +20,7 @@ class RetraitFactory extends Factory
     {
         $user = User::inRandomOrder()->first();
 
-        $location = Location::whereDoesntHave('retrait')->inRandomOrder()->first();
-
-        if (!$location) {
-            $location = Location::factory()->create();
-        }
-
         return [
-            'id_location' => $location->id_location,
             'date_heure_retrait' => $this->faker->dateTimeBetween('now', '+1 week'),
             'kilometrage_depart' => $this->faker->numberBetween(10000, 200000),
             'niveau_carburant_depart' => $this->faker->randomElement(['Plein', '3/4', '1/2', '1/4', 'Vide']),

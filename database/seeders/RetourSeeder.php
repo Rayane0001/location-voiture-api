@@ -15,7 +15,7 @@ class RetourSeeder extends Seeder
      */
     public function run(): void
     {
-        $location = Location::where('statut', 'EN_COURS')->firstOrCreate(['statut' => 'EN_COURS']);
+        $location = Location::firstOrCreate();
         $user = User::where('role', 'AGENT')->firstOrCreate(['role' => 'AGENT']);
 
         $retour = new Retour();
@@ -28,8 +28,19 @@ class RetourSeeder extends Seeder
         $retour->id_user = $user->id_user;
         $retour->save();
 
-        if (Location::count() > 0 && User::count() > 0) {
-            Retour::factory()->count(3)->create();
+
+        $users = User::all();
+        $locationsSansRetour = Location::doesntHave('retour')->get();
+
+        if ($users->isNotEmpty() && $locationsSansRetour->isNotEmpty()) {
+            foreach ($locationsSansRetour as $location) {
+                $user = $users->random();
+                Retour::factory()->create([
+                    'id_location' => $location->id_location,
+                    'id_user' => $user->id_user,
+                ]);
+            }
         }
+
     }
 }

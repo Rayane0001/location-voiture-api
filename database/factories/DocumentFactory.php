@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Location;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -16,7 +17,10 @@ class DocumentFactory extends Factory
      */
     public function definition(): array
     {
+        $location = Location::inRandomOrder()->first();
+
         return [
+            'id_location' => $location->id_location,
             'type_document' => $this->faker->randomElement(['FACTURE_PROVISOIRE', 'CONTRAT_RETRAIT', 'ETAT_RETOUR', 'FACTURE_FINALE']),
             'chemin_fichier' => $this->faker->filePath(),
             'date_generation' => now(),

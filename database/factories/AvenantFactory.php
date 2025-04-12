@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Location;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -16,7 +17,10 @@ class AvenantFactory extends Factory
      */
     public function definition(): array
     {
+        $location = Location::inRandomOrder()->first();
+
         return [
+            'id_location' => $location->id_location,
             'description' => $this->faker->sentence,
             'montant' => $this->faker->randomFloat(2, 10, 100),
             'date_ajout' => now(),

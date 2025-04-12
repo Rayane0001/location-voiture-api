@@ -28,8 +28,17 @@ class RetraitSeeder extends Seeder
         $retrait->id_user = $user->id_user;
         $retrait->save();
 
-        if (Location::count() > 0 && User::count() > 0) {
-            Retrait::factory()->count(3)->create();
+        $users = User::all();
+        $locationsSansRetrait = Location::doesntHave('retrait')->get();
+
+        if ($users->isNotEmpty() && $locationsSansRetrait->isNotEmpty()) {
+            foreach ($locationsSansRetrait as $location) {
+                $user = $users->random();
+                Retrait::factory()->create([
+                    'id_location' => $location->id_location,
+                    'id_user' => $user->id_user,
+                ]);
+            }
         }
     }
 }

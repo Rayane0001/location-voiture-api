@@ -21,15 +21,7 @@ class RetourFactory extends Factory
 
         $user = User::inRandomOrder()->first();
 
-        $location = Location::whereDoesntHave('retour')->inRandomOrder()->first();
-
-        if (!$location) {
-            $location = Location::factory()->create();
-        }
-
-
         return [
-            'id_location' => $location->id_location,
             'date_heure_retour' => $this->faker->dateTimeBetween('+1 week', '+2 weeks'),
             'kilometrage_retour' => $this->faker->numberBetween(10000, 200000),
             'niveau_carburant_retour' => $this->faker->randomElement(['Plein', '3/4', '1/2', '1/4', 'Vide']),

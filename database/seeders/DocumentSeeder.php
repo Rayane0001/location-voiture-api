@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Document;
+use App\Models\Location;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -12,7 +14,7 @@ class DocumentSeeder extends Seeder
      */
     public function run(): void
     {
-        $location = Location::firstOrCreate(['statut' => 'TERMINEE']);
+        $location = Location::firstOrCreate();
 
         $document = new Document();
         $document->id_location = $location->id_location;

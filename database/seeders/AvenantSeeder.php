@@ -14,7 +14,7 @@ class AvenantSeeder extends Seeder
      */
     public function run(): void
     {
-        $location = Location::firstOrCreate(['statut' => 'EN_COURS']);
+        $location = Location::firstOrCreate();
 
         $avenant = new Avenant();
         $avenant->id_location = $location->id_location;
