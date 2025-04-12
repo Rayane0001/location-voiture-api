@@ -16,7 +16,7 @@ class RetourSeeder extends Seeder
     public function run(): void
     {
         $location = Location::where('statut', 'EN_COURS')->firstOrCreate(['statut' => 'EN_COURS']);
-        $user = User::where('role', 'AGENT')->firstOrCreate(['email' => 'agent.retour@example.com']);
+        $user = User::where('role', 'AGENT')->firstOrCreate(['role' => 'AGENT']);
 
         $retour = new Retour();
         $retour->id_location = $location->id_location;

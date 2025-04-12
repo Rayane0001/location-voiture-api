@@ -17,11 +17,11 @@ class LocationSeeder extends Seeder
      */
     public function run(): void
     {
-        $client = Client::firstOrCreate(['nom' => 'Client Exemple']);
-        $voiture = Voiture::firstOrCreate(['immatriculation' => 'XX-000-YY']);
-        $agenceDepart = Agence::firstOrCreate(['nom' => 'Agence Départ Exemple']);
-        $agenceRetour = Agence::firstOrCreate(['nom' => 'Agence Retour Exemple']);
-        $garantie = Garantie::firstOrCreate(['nom' => 'Garantie Exemple']);
+        $client = Client::firstOrCreate();
+        $voiture = Voiture::firstOrCreate();
+        $agenceDepart = Agence::firstOrCreate();
+        $agenceRetour = Agence::firstOrCreate();
+        $garantie = Garantie::firstOrCreate();
 
         $location = new Location();
         $location->date_debut = now()->addDay();

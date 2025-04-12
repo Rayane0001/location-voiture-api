@@ -26,7 +26,7 @@ class VoitureSeeder extends Seeder
         $voiture->kilometrage = 50000;
         $voiture->etat = 'DISPONIBLE';
         $voiture->id_agence = $agence->id_agence;
-        $voiture->id_categorie = $categorie->id_categorie;
+        $voiture->id_categorie = $categorie->id;
         $voiture->save();
 
         if (Agence::count() > 0 && Categorie::count() > 0) {

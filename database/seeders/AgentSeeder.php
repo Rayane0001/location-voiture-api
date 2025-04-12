@@ -15,21 +15,20 @@ class AgentSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = User::factory()->create();
 
-        $agence = Agence::factory()->create();
+        Agence::factory()->count(3)->create();
 
+        User::factory()->count(5)->create(['role' => 'AGENT']);
 
-        $agent = new Agent();
-        $agent->id_user = $user->id;
-        $agent->nom = 'Agent';
-        $agent->prenom = 'Par Défaut';
-        $agent->id_agence_affectation = $agence->id_agence;
-        $agent->save();
+        $agentUsers = User::where('role', 'AGENT')->get();
 
-        if (Agence::count() > 0 && User::count() > 0) {
-            Agent::factory()->count(5)->create();
-        }
+        $agentUsers->each(function ($user) {
+            $agence = Agence::inRandomOrder()->first();
+            Agent::factory()->create([
+                'id_user' => $user->id_user,
+                'id_agence_affectation' => $agence->id_agence,
+            ]);
+        });
 
     }
 }

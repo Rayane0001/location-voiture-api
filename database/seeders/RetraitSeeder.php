@@ -16,7 +16,7 @@ class RetraitSeeder extends Seeder
     public function run(): void
     {
         $location = Location::firstOrCreate(['statut' => 'CONFIRMEE']);
-        $user = User::where('role', 'AGENT')->firstOrCreate(['email' => 'agent.retrait@example.com']);
+        $user = User::where('role', 'AGENT')->firstOrCreate();
 
         $retrait = new Retrait();
         $retrait->id_location = $location->id_location;
