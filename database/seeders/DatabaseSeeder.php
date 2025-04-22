@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             CategorieSeeder::class,
             OptionSeeder::class,
             GarantieSeeder::class,
+            RoleAndPermissionSeeder::class,
             UserSeeder::class,
             ClientSeeder::class,
             AgentSeeder::class,

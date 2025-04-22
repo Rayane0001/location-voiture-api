@@ -22,7 +22,7 @@ class ClientSeeder extends Seeder
         $user->save();
 
         $client = new Client();
-        $client->id_user = $user->id;
+        $client->id_user = $user->id_user;
         $client->nom = 'jhon';
         $client->prenom = 'Doe';
         $client->telephone = '0123456789';

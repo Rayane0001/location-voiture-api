@@ -22,7 +22,7 @@ class ClientFactory extends Factory
         ]);
 
         return [
-            'id_user' => $user->id,
+            'id_user' => $user->id_user,
             'nom' => $this->faker->lastName,
             'prenom' => $this->faker->firstName,
             'telephone' => $this->faker->phoneNumber,

@@ -18,6 +18,7 @@ class UserSeeder extends Seeder
         $user->email = 'admin@gmail.com';
         $user->password = bcrypt('password');
         $user->role = 'ADMIN';
+        $user->assignRole('Admin');
         $user->save();
 
         $user = new User();
@@ -25,6 +26,7 @@ class UserSeeder extends Seeder
         $user->email = 'client@gmail.com';
         $user->password = bcrypt('password');
         $user->role = 'CLIENT';
+        $user->assignRole('Client');
         $user->save();
 
         $user = new User();
@@ -32,6 +34,7 @@ class UserSeeder extends Seeder
         $user->email = 'agent@gmail.com';
         $user->password = bcrypt('password');
         $user->role = 'AGENT';
+        $user->assignRole('Agent');
         $user->save();
 
         User::factory()->count(5)->create();
