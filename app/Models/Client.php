@@ -11,6 +11,9 @@ class Client extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'id_client';
+
+
     public $timestamps = false;
 
     protected $fillable = [

@@ -22,7 +22,6 @@ class ClientSeeder extends Seeder
         $user->save();
 
         $client = new Client();
-        $client->id_user = $user->id_user;
         $client->nom = 'jhon';
         $client->prenom = 'Doe';
         $client->telephone = '0123456789';
@@ -30,6 +29,10 @@ class ClientSeeder extends Seeder
         $client->num_permis = 'PERMIS123';
         $client->date_delivrance_permis = '2010-01-01';
         $client->pays_delivrance_permis = 'France';
+        $client->adresse = '1 rue Exemple';
+        $client->code_postal = '75000';
+        $client->ville = 'Paris';
+        $client->pays = 'France';
         $client->adresse_facturation = '1 rue Exemple';
         $client->code_postal_facturation = '75000';
         $client->ville_facturation = 'Paris';
