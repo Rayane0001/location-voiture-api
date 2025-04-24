@@ -220,7 +220,7 @@ class ClientController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la mise à jour des informations du conducteur.',
-                'error' => $e->getMessage(), // Pour le débogage
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -258,6 +258,7 @@ class ClientController extends Controller
             $client->pays = $request->pays;
             $client->telephone = $request->telephone;
             $client->date_naissance = $request->date_naissance;
+            $client->email_contact = $request->email;
             $client->save();
 
             return response()->json([

@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('id_user')->unique()->nullable()->constrained('users', 'id_user')->cascadeOnDelete();
             $table->string('nom');
             $table->string('prenom');
+            $table->string('email_contact')->nullable();
             $table->string('telephone')->nullable();
             $table->date('date_naissance');
             $table->string('num_permis')->nullable();
