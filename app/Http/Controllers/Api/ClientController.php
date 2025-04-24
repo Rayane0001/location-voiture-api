@@ -5,18 +5,123 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Dotenv\Exception\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class ClientController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request): JsonResponse
     {
-        //
+        try {
+            $query = Client::query();
+
+
+            if ($request->has('nom')) {
+                $query->where('nom', 'LIKE', '%' . $request->nom . '%');
+            }
+
+            if ($request->has('prenom')) {
+                $query->where('prenom', 'LIKE', '%' . $request->prenom . '%');
+            }
+
+            if ($request->has('email')) {
+                $query->where('email', 'LIKE', '%' . $request->email . '%');
+            }
+
+            if ($request->has('telephone')) {
+                $query->where('telephone', 'LIKE', '%' . $request->telephone . '%');
+            }
+
+            if ($request->has('location_id')) {
+                $query->whereHas('locations', function (Builder $query) use ($request) {
+                    $query->where('id_location', $request->location_id);
+                });
+            }
+
+            $clients = $query->get();
+
+            return response()->json([
+                'message' => 'Liste des clients récupérée avec succès.',
+                'clients' => $clients,
+            ]);
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des clients.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Create a User account and associate it with an existing Client.
+     * Also generates an API token for the new User.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  int  $id  The ID of the client.
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function createAuthUser(Request $request, int $id): JsonResponse
+    {
+        try {
+            $request->validate([
+                'email' => 'required|string|email|max:255|unique:users,email',
+                'mot_de_passe' => 'required|string|min:8',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Erreur de validation.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+        $client = Client::find($id);
+
+        if (!$client) {
+            return response()->json([
+                'message' => 'Client non trouvé.',
+            ], 404);
+        }
+
+        if ($client->id_user !== null) {
+            return response()->json([
+                'message' => 'Ce client a déjà un compte utilisateur associé.',
+            ], 409);
+        }
+
+        try {
+            $user = new User();
+            $user->name = $client->prenom . ' ' . $client->nom;
+            $user->email = $request->email;
+            $user->password = Hash::make($request->mot_de_passe);
+            $user->role = 'CLIENT';
+            $user->assignRole("Client");
+            $user->save();
+
+
+
+            $client->id_user = $user->id_user;
+            $client->save();
+            $token = $user->createToken('api_token')->plainTextToken;
+
+            return response()->json([
+                'message' => 'Compte utilisateur créé et associé au client avec succès.',
+                'user' => $user,
+                'client' => $client,
+                'token' => $token,
+            ], 201);
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la création du compte utilisateur.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
