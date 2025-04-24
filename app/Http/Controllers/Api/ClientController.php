@@ -262,7 +262,7 @@ class ClientController extends Controller
             $client->save();
 
             return response()->json([
-                'message' => 'Client et utilisateur créés avec succès.',
+                'message' => 'Client créé avec succès.',
                 'client' => $client,
             ], 201);
         }
