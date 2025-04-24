@@ -10,6 +10,9 @@ class Option extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'id_option';
+
+
     public $timestamps = false;
 
     protected $fillable = [

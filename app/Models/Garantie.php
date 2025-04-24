@@ -10,6 +10,9 @@ class Garantie extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'id_garantie';
+
+
     public $timestamps = false;
 
     protected $fillable = [

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\EtatVoiture;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Garantie;
@@ -54,7 +55,8 @@ class LocationController extends Controller
             $garantie = Garantie::find($request->id_garantie);
             $options = Option::whereIn('id_option', $request->options_ids ?? [])->get();
 
-            if ($voiture->etat !== 'DISPONIBLE') {
+
+            if ($voiture->etat !== EtatVoiture::DISPONIBLE) {
                 return response()->json([
                     'message' => 'La voiture sélectionnée n\'est pas disponible.',
                 ], 409);
@@ -68,11 +70,14 @@ class LocationController extends Controller
             $dateFin = new \DateTime($request->date_fin);
             $duree = $dateDebut->diff($dateFin)->days;
 
-            $tarifJournalierBase = $voiture->categorie->tarif_journalier_base ?? 0;
-            $coutGarantie = $garantie->cout ?? 0;
-            $coutOptions = $options->sum('cout');
+            $tarifJournalierBaseVoiture = $voiture->categorie->tarif_journalier_base ?? 0;
+            $tarifJournalierGarantie = $garantie->tarif_journalier ?? 0;
 
-            $montantTotalEstime = ($tarifJournalierBase * $duree) + $coutGarantie + $coutOptions;
+            $coutOptions = $options->sum(function ($option) use ($duree) {
+                return ($option->tarif_journalier ?? 0) * $duree;
+            }) ?? 0;
+
+            $montantTotalEstime = (($tarifJournalierBaseVoiture + $tarifJournalierGarantie) * $duree) + $coutOptions;
 
 
             $location = new Location();
@@ -99,7 +104,7 @@ class LocationController extends Controller
 
             return response()->json([
                 'message' => 'Réservation créée avec succès.',
-                'reservation' => $location->load(['client', 'voitureReservee.categorie', 'garantie', 'options']), // Adapter le chargement des relations
+                'reservation' => $location->load(['client', 'voiture.categorie', 'garantie', 'options']), // Adapter le chargement des relations
             ], 201);
 
         } catch (\Exception $e) {

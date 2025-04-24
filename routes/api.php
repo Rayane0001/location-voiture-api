@@ -22,7 +22,7 @@ Route::get('/voitures/agence/{id}', [VoitureController::class, 'indexByAgence'])
 Route::get('/categories', [CategorieController::class, 'index']);
 Route::get('/options', [OptionController::class, 'index']);
 Route::get('/garanties', [GarantieController::class, 'index']);
-Route::post('/reservations', [LocationController::class, 'store'])->middleware('role:Agent|Admin');
+Route::post('/reservations', [LocationController::class, 'store'])->middleware('auth:sanctum');
 
 
 

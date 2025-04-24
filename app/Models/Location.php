@@ -14,6 +14,9 @@ class Location extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'id_location';
+
+
     public $timestamps = false;
 
     protected $fillable = [
