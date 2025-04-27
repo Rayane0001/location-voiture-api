@@ -10,6 +10,7 @@ use App\Models\Garantie;
 use App\Models\Location;
 use App\Models\Option;
 use App\Models\Voiture;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -92,6 +93,47 @@ class LocationController extends Controller
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des réservations.',
                 'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Retrieve a list of reservations for a specific client.
+     * Accessible by roles with appropriate permissions (e.g., Agent, Admin).
+     *
+     * @param  int  $id  The ID of the client.
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function indexByClient(int $id): JsonResponse
+    {
+        try {
+            $client = Client::find($id);
+            if (!$client) {
+                return response()->json([
+                    'message' => 'Client non trouvé.',
+                ], 404);
+            }
+
+
+            $reservations = Location::where('id_client', $id)
+                ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
+                ->get();
+
+            return response()->json([
+                'message' => 'Liste des réservations pour le client ' . $id . ' récupérée avec succès.',
+                'client' => $client,
+                'reservations' => $reservations,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Client ou réservation non trouvé.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des réservations du client.',
+                'error' => $e->getMessage(), // Pour le débogage
             ], 500);
         }
     }
