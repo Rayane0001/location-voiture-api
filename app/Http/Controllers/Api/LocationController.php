@@ -99,6 +99,49 @@ class LocationController extends Controller
     }
 
     /**
+     * Retrieve a list of reservations for a specific car.
+     * Accessible by roles with appropriate permissions (e.g., Agent, Admin).
+     *
+     * @param  int  $id  The ID of the car.
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function indexByVoiture(int $id): JsonResponse
+    {
+        try {
+            $voiture = Voiture::find($id);
+            if (!$voiture) {
+                return response()->json([
+                    'message' => 'Voiture non trouvée.',
+                ], 404);
+            }
+
+
+            $reservations = Location::where('id_voiture_reservee', $id)
+            ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
+            ->get();
+
+            return response()->json([
+                'message' => 'Liste des réservations pour la voiture ' . $id . ' récupérée avec succès.',
+                'voiture' => $voiture,
+                'reservations' => $reservations,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Voiture ou réservation non trouvée.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des réservations de la voiture.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+
+    /**
      * Retrieve a list of reservations for a specific agency.
      * Access can be controlled based on user roles within the method itself.
      *
