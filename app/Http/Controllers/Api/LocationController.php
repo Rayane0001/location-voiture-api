@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\EtatVoiture;
+use App\Enums\RoleUser;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Garantie;
@@ -12,6 +13,7 @@ use App\Models\Voiture;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 class LocationController extends Controller
@@ -19,9 +21,79 @@ class LocationController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        //
+        try {
+            $user = Auth::user()->load('roles');
+            $query = Location::query();
+
+            $userRole = $user->role->value;
+
+            if ($userRole === "ADMIN") {
+            } elseif ($userRole === "AGENT") {
+                $agentAgenceId = $user->agent->id_agence ?? null;
+                if ($agentAgenceId) {
+                    $query->where(function(Builder $q) use ($agentAgenceId) {
+                        $q->where('id_agence_depart', $agentAgenceId)
+                            ->orWhere('id_agence_retour', $agentAgenceId);
+                    });
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+
+            } elseif ($userRole === "CLIENT") {
+                $clientId = $user->client->id_client ?? null;
+                if ($clientId) {
+                    $query->where('id_client', $clientId);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+
+            } else {
+                return response()->json([
+                    'message' => 'Accès non autorisé.',
+                ], 403);
+            }
+
+            if ($request->has('client_id')) {
+                $query->where('id_client', $request->client_id);
+            }
+
+            if ($request->has('agence_id')) {
+                $query->where('id_agence_depart', $request->agence_id);
+                // Si vous voulez filtrer par agence de retour aussi, utilisez :
+                // $query->where(function(Builder $q) use ($request) {
+                //     $q->where('id_agence_depart', $request->agence_id)
+                //       ->orWhere('id_agence_retour', $request->agence_id);
+                // });
+            }
+
+            if ($request->has('date_debut')) {
+                $query->whereDate('date_debut', '>=', $request->date_debut);
+            }
+
+            if ($request->has('date_fin')) {
+                $query->whereDate('date_fin', '<=', $request->date_fin);
+            }
+
+            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options']);
+
+
+            $reservations = $query->get();
+
+
+            return response()->json([
+                'message' => 'Liste des réservations récupérée avec succès.',
+                'reservations' => $reservations,
+            ]);
+
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des réservations.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
