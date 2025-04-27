@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\EtatVoiture;
 use App\Enums\RoleUser;
 use App\Http\Controllers\Controller;
+use App\Models\Agence;
 use App\Models\Client;
 use App\Models\Garantie;
 use App\Models\Location;
@@ -98,6 +99,54 @@ class LocationController extends Controller
     }
 
     /**
+     * Retrieve a list of reservations for a specific agency.
+     * Access can be controlled based on user roles within the method itself.
+     *
+     * @param  int  $id  The ID of the agency.
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function indexByAgence(int $id): JsonResponse
+    {
+        try {
+            $agence = Agence::find($id);
+            if (!$agence) {
+                return response()->json([
+                    'message' => 'Agence non trouvée.',
+                ], 404);
+            }
+
+
+            $reservations = Location::where(function($query) use ($id) {
+                $query->where('id_agence_depart', $id)
+                    ->orWhere('id_agence_retour', $id);
+            })
+                ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
+                ->get();
+
+
+
+            return response()->json([
+                'message' => 'Liste des réservations pour l\'agence ' . $id . ' récupérée avec succès.',
+                'agence' => $agence,
+                'reservations' => $reservations,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Agence ou réservation non trouvée.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des réservations de l\'agence.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+
+    /**
      * Retrieve a list of reservations for a specific client.
      * Accessible by roles with appropriate permissions (e.g., Agent, Admin).
      *
@@ -133,7 +182,7 @@ class LocationController extends Controller
         catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des réservations du client.',
-                'error' => $e->getMessage(), // Pour le débogage
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

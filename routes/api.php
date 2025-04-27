@@ -24,9 +24,11 @@ Route::get('/options', [OptionController::class, 'index']);
 Route::get('/garanties', [GarantieController::class, 'index']);
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/reservations', [LocationController::class, 'store'])->middleware('role:Agent|Admin'); // <<< Ajouter à nouveau ce middleware
+    Route::post('/reservations', [LocationController::class, 'store'])->middleware('role:Agent|Admin');
     Route::get('/reservations', [LocationController::class, 'index']);
-    Route::get('/reservations/client/{id}', [LocationController::class, 'indexByClient'])->middleware('role:Agent|Admin'); // Restreint généralement aux Agents/Admins
+    Route::get('/reservations/client/{id}', [LocationController::class, 'indexByClient'])->middleware('role:Agent|Admin');
+    Route::get('/reservations/agence/{id}', [LocationController::class, 'indexByAgence'])->middleware("role:Agent|Admin");
+
 
 
     Route::post('/logout', [AuthController::class, 'logout']);
