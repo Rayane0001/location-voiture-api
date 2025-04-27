@@ -28,7 +28,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reservations', [LocationController::class, 'index']);
     Route::get('/reservations/client/{id}', [LocationController::class, 'indexByClient'])->middleware('role:Agent|Admin');
     Route::get('/reservations/agence/{id}', [LocationController::class, 'indexByAgence'])->middleware("role:Agent|Admin");
-    Route::get('/reservations/voiture/{id}', [LocationController::class, 'indexByVoiture'])->middleware('role:Agent|Admin');
+//    Route::get('/reservations/voiture/{id}', [LocationController::class, 'indexByVoiture'])->middleware('role:Agent|Admin');
+    Route::get('/reservations/{id}', [LocationController::class, 'show'])->middleware('role:Agent|Admin');
 
 
 

@@ -326,7 +326,33 @@ class LocationController extends Controller
      */
     public function show(string $id)
     {
-        //
+        try {
+            $reservation = Location::with([
+                'client',
+                'voiture.categorie',
+                'agenceDepart',
+                'agenceRetour',
+                'garantie',
+                'options'
+            ])->findOrFail($id);
+
+
+            return response()->json([
+                'message' => 'Détails de la réservation ' . $id . ' récupérés avec succès.',
+                'reservation' => $reservation,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Réservation non trouvée.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des détails de la réservation.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
