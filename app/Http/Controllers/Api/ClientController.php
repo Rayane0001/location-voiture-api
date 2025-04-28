@@ -7,8 +7,10 @@ use App\Models\Client;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Dotenv\Exception\ValidationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class ClientController extends Controller
@@ -280,7 +282,47 @@ class ClientController extends Controller
      */
     public function show(string $id)
     {
-        //
+        try {
+            $client = Client::with(['user'])->findOrFail($id); // Charger la relation 'user' si nécessaire
+
+            $user = Auth::user();
+            $isAuthorized = false;
+
+            if ($user->role->value === 'ADMIN') {
+                $isAuthorized = true;
+            }
+            elseif ($user->role->value === 'AGENT') {
+                $isAuthorized = true;
+            }
+            elseif ($user->role->value === 'CLIENT') {
+                $clientId = $user->client->id_client ?? null;
+                if ($clientId && $client->id_client === $clientId) {
+                    $isAuthorized = true;
+                }
+            }
+
+            if (!$isAuthorized) {
+                return response()->json([
+                    'message' => 'Accès non autorisé à ce client.',
+                ], 403);
+            }
+
+            return response()->json([
+                'message' => 'Informations du client ' . $id . ' récupérées avec succès.',
+                'client' => $client,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Client non trouvé.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des informations du client.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
@@ -317,7 +359,6 @@ class ClientController extends Controller
         }
 
         try {
-            // Mise à jour uniquement des champs présents dans la requête
             if ($request->has('nom')) $client->nom = $request->nom;
             if ($request->has('prenom')) $client->prenom = $request->prenom;
             if ($request->has('adresse')) $client->adresse = $request->adresse;
@@ -347,6 +388,25 @@ class ClientController extends Controller
      */
     public function destroy(string $id)
     {
-        //
+        try {
+            $client = Client::findOrFail($id);
+
+            $client->delete();
+
+            return response()->json([
+                'message' => 'Client ' . $id . ' supprimé avec succès.',
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Client non trouvé.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la suppression du client.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 }

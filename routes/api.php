@@ -22,6 +22,8 @@ Route::get('/voitures/agence/{id}', [VoitureController::class, 'indexByAgence'])
 Route::get('/categories', [CategorieController::class, 'index']);
 Route::get('/options', [OptionController::class, 'index']);
 Route::get('/garanties', [GarantieController::class, 'index']);
+Route::get('/clients/{id}', [ClientController::class, 'show']);
+
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reservations', [LocationController::class, 'store'])->middleware('role:Agent|Admin');
@@ -32,6 +34,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reservations/{id}', [LocationController::class, 'show'])->middleware('role:Agent|Admin');
     Route::put('/reservations/{id}', [LocationController::class, 'update'])->middleware('role:Agent|Admin');
     Route::put('/client/{id}', [ClientController::class, 'update'])->middleware('role:Admin');
+    Route::delete('/clients/{id}', [ClientController::class, 'destroy'])->middleware('role:Admin');
+
+
+
 
 
     Route::post('/logout', [AuthController::class, 'logout']);
