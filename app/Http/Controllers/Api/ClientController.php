@@ -280,12 +280,24 @@ class ClientController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id): JsonResponse
     {
         try {
-            $client = Client::with('user')->findOrFail($id); // Relation 'user' chargée
+            // Charge le client avec sa relation user
+            $client = Client::with('user')->findOrFail($id);
 
+            // Récupère l'utilisateur authentifié (ou null)
             $user = Auth::user();
+            if (! $user) {
+                return response()->json([
+                    'message' => 'Non authentifié.',
+                ], 401);
+            }
+
+            // Vérifie l'autorisation : Admin, Agent ou le client lui-même
             $isAuthorized = match (true) {
                 $user->role->value === 'ADMIN',
                     $user->role->value === 'AGENT' => true,
@@ -293,12 +305,13 @@ class ClientController extends Controller
                 default => false,
             };
 
-            if (!$isAuthorized) {
+            if (! $isAuthorized) {
                 return response()->json([
                     'message' => 'Accès non autorisé à ce client.',
                 ], 403);
             }
 
+            // Tout est bon, on renvoie le client
             return response()->json([
                 'message' => 'Informations du client récupérées avec succès.',
                 'client' => $client,
@@ -311,7 +324,7 @@ class ClientController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des informations du client.',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
