@@ -283,23 +283,15 @@ class ClientController extends Controller
     public function show(string $id)
     {
         try {
-            $client = Client::with(['user'])->findOrFail($id); // Charger la relation 'user' si nécessaire
+            $client = Client::with('user')->findOrFail($id); // Relation 'user' chargée
 
             $user = Auth::user();
-            $isAuthorized = false;
-
-            if ($user->role->value === 'ADMIN') {
-                $isAuthorized = true;
-            }
-            elseif ($user->role->value === 'AGENT') {
-                $isAuthorized = true;
-            }
-            elseif ($user->role->value === 'CLIENT') {
-                $clientId = $user->client->id_client ?? null;
-                if ($clientId && $client->id_client === $clientId) {
-                    $isAuthorized = true;
-                }
-            }
+            $isAuthorized = match (true) {
+                $user->role->value === 'ADMIN',
+                    $user->role->value === 'AGENT' => true,
+                $user->role->value === 'CLIENT' && optional($user->client)->id_client === $client->id_client => true,
+                default => false,
+            };
 
             if (!$isAuthorized) {
                 return response()->json([
@@ -308,7 +300,7 @@ class ClientController extends Controller
             }
 
             return response()->json([
-                'message' => 'Informations du client ' . $id . ' récupérées avec succès.',
+                'message' => 'Informations du client récupérées avec succès.',
                 'client' => $client,
             ]);
 
@@ -316,8 +308,7 @@ class ClientController extends Controller
             return response()->json([
                 'message' => 'Client non trouvé.',
             ], 404);
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des informations du client.',
                 'error' => $e->getMessage(),
