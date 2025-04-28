@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\EtatVoiture;
 use App\Enums\RoleUser;
+use App\Enums\TypeDocument;
+use App\Enums\StatutLocation;
 use App\Http\Controllers\Controller;
 use App\Models\Agence;
 use App\Models\Client;
@@ -11,6 +13,7 @@ use App\Models\Garantie;
 use App\Models\Location;
 use App\Models\Option;
 use App\Models\Voiture;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -454,14 +457,87 @@ class LocationController extends Controller
             ], 404);
         }
         catch (\Exception $e) {
-            \Log::error('Error updating reservation ' . $id . ': ' . $e->getMessage(), ['exception' => $e]);
-
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la mise à jour de la réservation.',
                 'error' => $e->getMessage(),
             ], 500);
         }
     }
+
+
+    /**
+     * Cancel a specific reservation by changing its status to 'Annulée'.
+     * Possible if the start date is not passed. Accessible by Client or Agent/Admin.
+     *
+     * @param  int  $id  The ID of the reservation (location).
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function cancel(int $id): JsonResponse
+    {
+        try {
+            $reservation = Location::with(['voiture', 'documents'])->findOrFail($id);
+
+            $user = Auth::user()->load('client', 'roles');
+            $isAuthorized = false;
+            if ($user->role->value === 'ADMIN' OR $user->role->value === 'AGENT') { $isAuthorized = true; }
+            elseif ($user->role->value === 'CLIENT') {
+                $clientId = $user->client->id_client ?? null;
+                if ($clientId && $reservation->id_client === $clientId) { $isAuthorized = true; }
+            }
+            if (!$isAuthorized) {
+                return response()->json([ 'message' => 'Accès non autorisé pour annuler cette réservation.', ], 403);
+            }
+
+            $dateDebut = Carbon::parse($reservation->date_debut);
+            if ($dateDebut->isPast()) {
+                return response()->json([ 'message' => 'Impossible d\'annuler une réservation dont la date de début est déjà passée.', ], 409);
+            }
+
+            if ($reservation->statut === StatutLocation::TERMINEE || $reservation->statut === StatutLocation::ANNULEE) {
+                return response()->json([ 'message' => 'Cette réservation est déjà terminée ou annulée.', ], 409);
+            }
+
+            $reservation->statut = StatutLocation::ANNULEE;
+
+            $reservation->documents()
+                ->whereIn('type_document', [TypeDocument::FACTURE_PROVISOIRE, TypeDocument::FACTURE_FINALE])
+                ->delete();
+
+            $voiture = $reservation->voiture;
+            if ($voiture && $voiture->etat === EtatVoiture::RESERVEE) {
+                $autresReservationsActivesFutures = Location::where('id_voiture_reservee', $voiture->id_voiture)
+                    ->where('id_location', '!=', $reservation->id_location)
+                    ->whereIn('statut', [StatutLocation::EN_COURS, StatutLocation::CONFIRMEE])
+                    ->where('date_fin', '>=', Carbon::today())
+                    ->exists();
+
+                if (!$autresReservationsActivesFutures) {
+                    $voiture->etat = EtatVoiture::DISPONIBLE;
+                    $voiture->save();
+                }
+            }
+
+            $reservation->save();
+
+            return response()->json([
+                'message' => 'Réservation ' . $id . ' annulée avec succès.',
+                'reservation' => $reservation->load(['voiture', 'documents']),
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Réservation non trouvée.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de l\'annulation de la réservation.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
 
     /**
      * Remove the specified resource from storage.

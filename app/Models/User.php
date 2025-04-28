@@ -58,4 +58,9 @@ class User extends Authenticatable
     {
         return $this->hasOne(Agent::class, 'id_user', 'id_user');
     }
+
+    public function client()
+    {
+        return $this->hasOne(Client::class, 'id_user', 'id_user');
+    }
 }

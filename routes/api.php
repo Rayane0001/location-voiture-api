@@ -46,6 +46,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/clients/{id}', [ClientController::class, 'show']);
     Route::put('/clients/{id}', [ClientController::class, 'update'])->middleware('role:Admin');
     Route::delete('/clients/{id}', [ClientController::class, 'destroy'])->middleware('role:Admin');
+    Route::post('/reservations/annule/{id}', [LocationController::class, 'cancel']);
 
     // Création du user lié au client
     Route::post('/clients/{id}/conducteur', [ClientController::class, 'updateConductorInfo']);
