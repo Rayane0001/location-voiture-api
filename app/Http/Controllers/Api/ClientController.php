@@ -284,11 +284,62 @@ class ClientController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    Update general information for a specific client.*
+    @param  \Illuminate\Http\Request  $request
+    @param  string  $id  The ID of the client.
+    @return \Illuminate\Http\JsonResponse*/
+    public function update(Request $request, string $id): JsonResponse
     {
-        //
+        try {
+            $request->validate([
+                'nom' => 'sometimes|required|string|max:255',
+                'prenom' => 'sometimes|required|string|max:255',
+                'adresse' => 'sometimes|required|string|max:255',
+                'code_postal' => 'sometimes|required|string|max:10',
+                'ville' => 'sometimes|required|string|max:255',
+                'pays' => 'sometimes|required|string|max:255',
+                'telephone' => 'sometimes|required|string|max:20',
+                'email' => 'sometimes|required|string|email|max:255',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Erreur de validation.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        $client = Client::find($id);
+
+        if (!$client) {
+            return response()->json([
+                'message' => 'Client non trouvé.',
+            ], 404);
+        }
+
+        try {
+            // Mise à jour uniquement des champs présents dans la requête
+            if ($request->has('nom')) $client->nom = $request->nom;
+            if ($request->has('prenom')) $client->prenom = $request->prenom;
+            if ($request->has('adresse')) $client->adresse = $request->adresse;
+            if ($request->has('code_postal')) $client->code_postal = $request->code_postal;
+            if ($request->has('ville')) $client->ville = $request->ville;
+            if ($request->has('pays')) $client->pays = $request->pays;
+            if ($request->has('telephone')) $client->telephone = $request->telephone;
+            if ($request->has('email')) $client->email_contact = $request->email;
+
+            $client->save();
+
+            return response()->json([
+                'message' =>
+                    'Informations du client mises à jour avec succès.',
+                'client' => $client,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la mise à jour du client.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
