@@ -360,7 +360,107 @@ class LocationController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        //
+        try {
+            $request->validate([
+                'id_client' => 'required|exists:clients,id_client',
+                'id_voiture_reservee' => 'required|exists:voitures,id_voiture',
+                'id_garantie' => 'required|exists:garanties,id_garantie',
+                'options_ids' => 'nullable|array',
+                'options_ids.*' => 'exists:options,id_option',
+                'date_debut' => 'required|date|after_or_equal:today',
+                'date_fin' => 'required|date|after:date_debut',
+                'statut' => 'sometimes|required|in:CONFIRMEE,EN_COURS,TERMINEE,ANNULEE',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Erreur de validation.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        try {
+            $reservation = Location::with(['voiture', 'options'])->findOrFail($id);
+
+
+            $newVoitureId = $request->id_voiture_reservee;
+            $oldVoitureId = $reservation->id_voiture_reservee;
+
+            if ($newVoitureId !== $oldVoitureId) {
+                $newVoiture = Voiture::find($newVoitureId);
+                if (!$newVoiture || $newVoiture->etat !== 'DISPONIBLE') {
+                    return response()->json([
+                        'message' => 'La nouvelle voiture sélectionnée n\'est pas disponible.',
+                    ], 409);
+                }
+            } else {
+                $newVoiture = $reservation->voiture;
+            }
+
+            $newGarantie = Garantie::find($request->id_garantie);
+            $newOptions = Option::whereIn('id_option', $request->options_ids ?? [])->get();
+
+
+            $dateDebut = new \DateTime($request->date_debut);
+            $dateFin = new \DateTime($request->date_fin);
+            $duree = $dateDebut->diff($dateFin)->days;
+
+            $tarifJournalierBaseVoiture = $newVoiture->categorie->tarif_journalier_base ?? 0;
+            $tarifJournalierGarantie = $newGarantie->tarif_journalier ?? 0;
+            $coutOptions = $newOptions->sum(function ($option) use ($duree) {
+                return ($option->tarif_journalier ?? 0) * $duree;
+            }) ?? 0;
+
+            $montantTotalEstime = (($tarifJournalierBaseVoiture + $tarifJournalierGarantie) * $duree) + $coutOptions;
+
+
+            $reservation->id_client = $request->id_client;
+            $reservation->id_voiture_reservee = $request->id_voiture_reservee;
+            $reservation->id_garantie = $request->id_garantie;
+            $reservation->date_debut = $request->date_debut;
+            $reservation->date_fin = $request->date_fin;
+            $reservation->montant_total_estime = $montantTotalEstime;
+            $reservation->statut = $request->statut ?? $reservation->statut;
+
+
+            if ($request->has('options_ids')) {
+                $reservation->options()->sync($request->options_ids);
+            } else {
+                if ($request->has('options_ids') && empty($request->options_ids)) {
+                    $reservation->options()->sync([]);
+                }
+            }
+
+            $reservation->save();
+
+            if ($newVoitureId !== $oldVoitureId) {
+                $oldVoiture = Voiture::find($oldVoitureId);
+                if ($oldVoiture && $oldVoiture->etat === 'RESERVEE') {
+
+                    $oldVoiture->etat = 'DISPONIBLE';
+                    $oldVoiture->save();
+                }
+                $newVoiture->etat = 'RESERVEE';
+                $newVoiture->save();
+            }
+
+            return response()->json([
+                'message' => 'Réservation mise à jour avec succès.',
+                'reservation' => $reservation->load(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options']),
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Réservation non trouvée.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            \Log::error('Error updating reservation ' . $id . ': ' . $e->getMessage(), ['exception' => $e]);
+
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la mise à jour de la réservation.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
     }
 
     /**
