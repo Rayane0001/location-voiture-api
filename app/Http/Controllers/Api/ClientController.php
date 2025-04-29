@@ -241,7 +241,7 @@ class ClientController extends Controller
                 'ville' => 'required|string|max:255',
                 'pays' => 'required|string|max:255',
                 'telephone' => 'required|string|max:20',
-                'email' => 'required|string|email|max:255|unique:users,email',
+                'email_contact' => 'required|string|email|max:255|unique:users,email',
             ]);
         } catch (ValidationException $e) {
             return response()->json([
