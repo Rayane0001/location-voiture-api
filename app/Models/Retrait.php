@@ -10,6 +10,7 @@ class Retrait extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'id_retrait';
     public $timestamps = false;
 
     protected $fillable = [

@@ -9,9 +9,11 @@ use App\Enums\StatutLocation;
 use App\Http\Controllers\Controller;
 use App\Models\Agence;
 use App\Models\Client;
+use App\Models\Document;
 use App\Models\Garantie;
 use App\Models\Location;
 use App\Models\Option;
+use App\Models\Retrait;
 use App\Models\Voiture;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -19,7 +21,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\ValidationException;
+use App\Jobs\GenerateWithdrawalPdf;
+use App\Jobs\SendWithdrawalDocumentEmail;
+use Illuminate\Support\Facades\Log;
 
 class LocationController extends Controller
 {
@@ -353,6 +359,127 @@ class LocationController extends Controller
         catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des détails de la réservation.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+    /**
+     * Handle the withdrawal of a car for a specific reservation.
+     * Creates a Retrait record, updates statuses, triggers PDF generation/email.
+     * Accessible by Agent or Admin.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @param  int  $id  The ID of the reservation (location).
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function withdraw(Request $request, int $id): JsonResponse
+    {
+        try {
+            try {
+                $request->validate([
+                    'date_retrait' => 'required|date',
+                    'id_voiture' => 'required|exists:voitures,id_voiture',
+                    'kilometrage' => 'required|numeric|min:0',
+                    'niveau_essence' => 'required|numeric|min:0|max:100',
+                    'etat_exterieur' => 'nullable|string',
+                    'etat_interieur' => 'nullable|string',
+                    'etat_general_depart' => ['required', new Enum(EtatVoiture::class)],
+                    'commentaire' => 'nullable|string',
+                ]);
+            } catch (ValidationException $e) {
+                return response()->json([
+                    'message' => 'Erreur de validation des informations de retrait.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            $reservation = Location::with(['voiture', 'retrait', 'client'])->findOrFail($id);
+
+            if ($reservation->retrait) {
+                return response()->json([
+                    'message' => 'Une demande de retrait a déjà été enregistrée pour cette réservation.',
+                ], 409);
+            }
+
+            if ($request->id_voiture !== $reservation->id_voiture_reservee) {
+                return response()->json([
+                    'message' => 'L\'ID de la voiture fournie ne correspond pas à la voiture réservée pour cette location.',
+                ], 409);
+            }
+
+            $dateDebutPrevue = Carbon::parse($reservation->date_debut);
+            $dateRetrait = Carbon::parse($request->date_retrait);
+
+            if ($dateRetrait->isBefore($dateDebutPrevue)) {
+                return response()->json([
+                    'message' => 'La date de retrait ne peut pas être antérieure à la date de début prévue de la réservation.',
+                ], 409);
+            }
+
+            if ($reservation->statut !== StatutLocation::EN_COURS && $reservation->statut !== StatutLocation::CONFIRMEE) {
+                return response()->json([
+                    'message' => 'La réservation n\'est pas dans un état permettant le retrait du véhicule (statut actuel: ' . $reservation->statut->value . ').',
+                ], 409);
+            }
+
+            $voiture = $reservation->voiture;
+            if ($voiture->etat !== EtatVoiture::RESERVEE) {
+                return response()->json([
+                    'message' => 'La voiture réservée n\'est pas dans l\'état attendu pour le retrait (état actuel: ' . $voiture->etat->value . ').',
+                ], 409);
+            }
+
+
+            $retrait = new Retrait();
+            $retrait->id_location = $reservation->id_location;
+            $retrait->id_user = Auth::id();
+            $retrait->date_heure_retrait = $request->date_retrait;
+            $retrait->kilometrage_depart = $request->kilometrage;
+            $retrait->niveau_carburant_depart = $request->niveau_essence;
+            $retrait->etat_exterieur = $request->etat_exterieur;
+            $retrait->etat_interieur = $request->etat_interieur;
+            $retrait->etat_general_depart= $request->etat_general_depart;
+            $retrait->observations_depart = $request->commentaire;
+            $retrait->save();
+
+
+            $reservation->statut = StatutLocation::EN_COURS;
+            $reservation->save();
+
+            $voiture->etat = EtatVoiture::EN_LOCATION;
+            $voiture->save();
+
+            GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
+
+            if ($retrait->location->client && $retrait->location->client->email) {
+                SendWithdrawalDocumentEmail::dispatch($retrait->location->client->email, $filePathForDb);
+            } else {
+                Log::warning("GenerateWithdrawalPdf Job: Client or email not found for Retrait ID {$retrait->id_retrait}. Email not sent.");
+            }
+
+
+            return response()->json([
+                'message' => 'Retrait de la voiture pour la réservation ' . $id . ' enregistré avec succès.',
+                'retrait' => $retrait,
+                'reservation_statut' => $reservation->statut->value,
+                'voiture_etat' => $voiture->etat->value,
+            ], 200);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Réservation non trouvée.',
+            ], 404);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'Erreur de validation.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de l\'enregistrement du retrait du véhicule.',
                 'error' => $e->getMessage(),
             ], 500);
         }

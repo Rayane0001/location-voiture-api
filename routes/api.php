@@ -41,6 +41,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reservations/voiture/{id}', [LocationController::class, 'indexByVoiture'])->middleware('role:Agent|Admin');
     Route::get('/reservations/{id}', [LocationController::class, 'show'])->middleware('role:Agent|Admin');
     Route::put('/reservations/{id}', [LocationController::class, 'update'])->middleware('role:Agent|Admin');
+    Route::post('/reservations/{id}/retrait', [LocationController::class, 'withdraw'])->middleware('role:Agent|Admin');
+
+
 
     // Détail, modification et suppression des clients (auth + rôles)
     Route::get('/clients/{id}', [ClientController::class, 'show']);
@@ -51,4 +54,5 @@ Route::middleware('auth:sanctum')->group(function () {
     // Création du user lié au client
     Route::post('/clients/{id}/conducteur', [ClientController::class, 'updateConductorInfo']);
     Route::post('/clients/{id}/facturation', [ClientController::class, 'updateFactureInfo']);
+
 });
