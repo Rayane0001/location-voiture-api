@@ -187,8 +187,6 @@ class LocationController extends Controller
         }
     }
 
-
-
     /**
      * Retrieve a list of reservations for a specific client.
      * Accessible by roles with appropriate permissions (e.g., Agent, Admin).
@@ -464,10 +462,172 @@ class LocationController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Gestion du retour d’une voiture.
+     */
+    public function retourVoiture(Request $request, string $id): JsonResponse
+    {
+        // 1. Validation des champs
+        $data = $request->validate([
+            'date_retour'      => 'required|date',
+            'kilometrage'      => 'required|numeric',
+            'niveau_essence'   => 'required|numeric|min:0|max:100',
+            'etat_exterieur'   => 'required|string',
+            'etat_interieur'   => 'required|string',
+            'commentaire'      => 'nullable|string',
+        ]);
+
+        try {
+            // 2. Charger la réservation
+            $loc = Location::with(['client','voiture.categorie','options'])->findOrFail($id);
+
+            if ($loc->statut === 'TERMINEE') {
+                return response()->json(['message'=>'Cette réservation est déjà terminée.'], 400);
+            }
+
+            // 3. Déterminer et mettre à jour l’état de la voiture
+            $voiture = $loc->voiture;
+            $voiture->kilometrage   = $data['kilometrage'];
+            $voiture->etat           = $this->determineEtatVoiture($data['etat_exterieur'], $data['etat_interieur']);
+            $voiture->save();
+
+            // 4. Mettre à jour la réservation
+            $loc->date_retour         = $data['date_retour'];
+            $loc->commentaire_retour  = $data['commentaire'];
+            $loc->statut              = 'TERMINEE';
+            $loc->save();
+
+            // 5. Calculer et créer les avenants (pénalités)
+            $avenants = $this->calculateAvenants($loc, $data);
+            foreach ($avenants as $av) {
+                Avenant::create($av);
+            }
+
+            // 6. Générer le PDF de retour
+            $pdfPath = $this->generateRetourPdf($loc, $avenants);
+
+            // 7. Enregistrer le document et envoyer l’email
+            $doc = Document::create([
+                'type'            => 'retour',
+                'lien'            => $pdfPath,
+                'reservation_id'  => $loc->id
+            ]);
+            Mail::to($loc->client->user->email)->send(new RetourVoitureMail($pdfPath));
+
+            return response()->json([
+                'message'=>'Retour enregistré avec succès.',
+                'pdf_link'=>$pdfPath
+            ], 200);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json(['message'=>'Réservation introuvable.'], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message'=>'Erreur lors du traitement du retour.',
+                'error'=>$e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Détermine l’état final de la voiture.
+     */
+    protected function determineEtatVoiture(string $exterieur, string $interieur): string
+    {
+        // Par exemple : si très abîmée → EN_REPARATION, sinon s’il y a des dégâts → EN_MAINTENANCE
+        if (stripos($exterieur,'réparation')!==false || stripos($interieur,'réparation')!==false) {
+            return EtatVoiture::EN_REPARATION->value;
+        }
+        if (stripos($exterieur,'maintenance')!==false || stripos($interieur,'maintenance')!==false) {
+            return EtatVoiture::EN_MAINTENANCE->value;
+        }
+        return EtatVoiture::DISPONIBLE->value;
+    }
+
+    /**
+     * Calcule les avenants de pénalités.
+     */
+    protected function calculateAvenants(Location $loc, array $data): array
+    {
+        $avs = [];
+        // Exemple : excès de kilométrage
+        if ($data['kilometrage'] > $loc->voiture->kilometrage) {
+            $diff = $data['kilometrage'] - $loc->voiture->kilometrage;
+            $avs[] = [
+                'reservation_id'=>$loc->id,
+                'description'=>"Excès de kilométrage (+{$diff} km)",
+                'montant'=> $diff * 0.10
+            ];
+        }
+        // Exemple : plein pas refait
+        if ($data['niveau_essence'] < 100) {
+            $avs[] = [
+                'reservation_id'=>$loc->id,
+                'description'=>'Niveau d’essence insuffisant',
+                'montant'=> 50
+            ];
+        }
+        return $avs;
+    }
+
+    /**
+     * Permet de téléchargé le PDF de retour d'une réservation
+     */
+    public function downloadRetourPdf(string $id)
+    {
+        // 1. Charger la réservation et vérifier le droit
+        $loc = Location::with(['client','voiture.categorie','options'])
+            ->findOrFail($id);
+
+        // 2. Générer le HTML
+        $html = view('pdf.retour_voiture', compact('loc'))->render();
+
+        // 3. Générer le PDF
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4','portrait');
+        $dompdf->render();
+
+        // 4. Retourner directement le stream
+        return response($dompdf->output(), 200)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition',
+                'attachment; filename="retour_reservation_'.$loc->id.'.pdf"');
+    }
+
+
+    /**
+     * Supprime la réservation (elle est utilisée par exemple pour en annuler)
      */
     public function destroy(string $id)
     {
-        //
+        try {
+            $location = Location::with('voiture')->findOrFail($id);
+
+            // 1. Interdire si date_debut dépassée
+            if (new \DateTime($location->date_debut) <= new \DateTime()) {
+                return response()->json([
+                    'message' => 'La réservation ne peut plus être annulée (date de début dépassée).'
+                ], 409);
+            }
+
+            // 2. Mettre à jour le statut
+            $location->statut = 'ANNULEE';
+            $location->save();
+
+            // 3. Remettre la voiture en disponible
+            $voiture = $location->voiture;
+            $voiture->etat = 'DISPONIBLE';
+            $voiture->save();
+
+            return response()->json([
+                'message' => 'Réservation annulée avec succès.'
+            ]);
+        }
+        catch (ModelNotFoundException $e) {
+            return response()->json(['message' => 'Réservation non trouvée.'], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json(['message' => 'Erreur serveur.'], 500);
+        }
     }
 }
