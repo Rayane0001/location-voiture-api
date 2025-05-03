@@ -388,6 +388,38 @@ class ClientController extends Controller
     }
 
     /**
+     * Retrieve the details of the currently authenticated client.
+     * Accessible only by authenticated users with the 'Client' role.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function showAuthenticatedClient(): JsonResponse
+    {
+        try {
+
+            $user = Auth::user();
+
+            $client = $user->client()->with(['user'])->firstOrFail();
+
+            return response()->json([
+                'message' => 'Informations du client connecté récupérées avec succès.',
+                'client' => $client,
+            ]);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'message' => 'Aucun enregistrement client trouvé pour l\'utilisateur connecté.',
+            ], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de la récupération des informations du client connecté.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     public function destroy(string $id)
