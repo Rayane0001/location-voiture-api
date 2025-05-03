@@ -455,7 +455,7 @@ class LocationController extends Controller
             GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
 
             if ($retrait->location->client && $retrait->location->client->email) {
-                SendWithdrawalDocumentEmail::dispatch($retrait->location->client->email, $filePathForDb);
+                GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
             } else {
                 Log::warning("GenerateWithdrawalPdf Job: Client or email not found for Retrait ID {$retrait->id_retrait}. Email not sent.");
             }
