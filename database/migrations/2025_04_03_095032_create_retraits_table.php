@@ -17,6 +17,8 @@ return new class extends Migration
             $table->timestamp('date_heure_retrait');
             $table->integer('kilometrage_depart');
             $table->string('niveau_carburant_depart')->nullable();
+            $table->text('etat_exterieur')->nullable();
+            $table->text('etat_interieur')->nullable();
             $table->text('etat_general_depart')->nullable();
             $table->text('observations_depart')->nullable();
             $table->foreignId('id_user')->constrained('users', 'id_user')->restrictOnDelete(); // Agent qui effectue
