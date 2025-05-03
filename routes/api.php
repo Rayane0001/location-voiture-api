@@ -42,6 +42,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reservations/{id}', [LocationController::class, 'show'])->middleware('role:Agent|Admin');
     Route::put('/reservations/{id}', [LocationController::class, 'update'])->middleware('role:Agent|Admin');
     Route::post('/reservations/{id}/retrait', [LocationController::class, 'withdraw'])->middleware('role:Agent|Admin');
+    Route::post('/reservations/{id}/retour', [LocationController::class, 'retourVoiture'])->middleware('role:Client|Agent|Admin');
 
 
 
