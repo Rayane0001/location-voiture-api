@@ -37,6 +37,7 @@ class ClientSeeder extends Seeder
         $client->code_postal_facturation = '75000';
         $client->ville_facturation = 'Paris';
         $client->pays_facturation = 'France';
+        $client->email_contact = 'test@gmail.com';
         $client->save();
 
         if (User::where('role', 'CLIENT')->count() > 0) {

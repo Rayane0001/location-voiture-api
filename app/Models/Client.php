@@ -20,6 +20,7 @@ class Client extends Model
         'id_user',
         'nom',
         'prenom',
+        'email_contact',
         'telephone',
         'date_naissance',
         'num_permis',

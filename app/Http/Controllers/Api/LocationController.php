@@ -13,6 +13,7 @@ use App\Models\Document;
 use App\Models\Garantie;
 use App\Models\Location;
 use App\Models\Option;
+use App\Models\Retour;
 use App\Models\Retrait;
 use App\Models\Voiture;
 use Carbon\Carbon;
@@ -452,7 +453,7 @@ class LocationController extends Controller
             GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
 
             if ($retrait->location->client && $retrait->location->client->email) {
-                SendWithdrawalDocumentEmail::dispatch($retrait->location->client->email, $filePathForDb);
+                GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
             } else {
                 Log::warning("GenerateWithdrawalPdf Job: Client or email not found for Retrait ID {$retrait->id_retrait}. Email not sent.");
             }
@@ -662,7 +663,65 @@ class LocationController extends Controller
         }
     }
 
+    /**
+     * Gestion du retour d’une voiture.
+     */
+    public function retourVoiture(Request $request, string $id): JsonResponse
+    {
+        // 1) Validation
+        $data = $request->validate([
+            'date_retour'      => 'required|date',
+            'kilometrage'      => 'required|numeric',
+            'niveau_essence'   => 'required|numeric|min:0|max:100',
+            'etat_exterieur'   => 'required|string',
+            'etat_interieur'   => 'required|string',
+            'commentaire'      => 'nullable|string',
+        ]);
 
+        try {
+            // 2) Charger la reservation
+            $loc = Location::with('voiture')->findOrFail($id);
+
+            if ($loc->statut === 'TERMINEE') {
+                return response()->json(['message' => 'Cette réservation est déjà terminée.'], 400);
+            }
+
+            // 3) Mettre à jour l’état et kilométrage de la voiture
+            $voiture = $loc->voiture;
+            $voiture->kilometrage = $data['kilometrage'];
+            // Pour l’instant on met juste DISPONIBLE, on gérera plus tard EN_MAINTENANCE/REPARATION
+            $voiture->etat = \App\Enums\EtatVoiture::DISPONIBLE->value;
+            $voiture->save();
+
+            // 4) Statut de la reservation
+            $loc->statut = 'TERMINEE';
+            $loc->save();
+
+            // 5) Créer ou mettre à jour la ligne dans retours
+            $retour = Retour::firstOrNew(['id_location' => $loc->id_location]);
+            $retour->date_heure_retour          = Carbon::parse($data['date_retour']);
+            $retour->kilometrage_retour         = $data['kilometrage'];
+            $retour->niveau_carburant_retour    = $data['niveau_essence'];
+            $retour->etat_exterieur             = $data['etat_exterieur'];
+            $retour->etat_interieur             = $data['etat_interieur'];
+            $retour->observations_retour        = $data['commentaire'];
+            $retour->id_user                    = Auth::id();
+            $retour->save();
+
+            return response()->json([
+                'message' => 'Retour enregistré avec succès.',
+                // tu peux renvoyer $retour si besoin
+            ], 200);
+
+        } catch (ModelNotFoundException $e) {
+            return response()->json(['message' => 'Réservation introuvable.'], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Erreur lors du traitement du retour.',
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
 
     /**
      * Gestion du retour d’une voiture.

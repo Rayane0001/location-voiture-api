@@ -25,6 +25,7 @@ class ClientFactory extends Factory
             'id_user' => $user->id_user,
             'nom' => $this->faker->lastName,
             'prenom' => $this->faker->firstName,
+            'email_contact' => $this->faker->unique()->safeEmail,
             'telephone' => $this->faker->phoneNumber,
             'date_naissance' => $this->faker->date(),
             'num_permis' => $this->faker->numerify('#########'),
