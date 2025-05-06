@@ -248,29 +248,30 @@ class LocationController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        // 1) Validation
         try {
             $request->validate([
-                'id_client' => 'required|exists:clients,id_client',
-                'id_voiture_reservee' => 'required|exists:voitures,id_voiture',
-                'id_garantie' => 'required|exists:garanties,id_garantie',
-                'options_ids' => 'nullable|array',
-                'options_ids.*' => 'exists:options,id_option',
-                'date_debut' => 'required|date|after_or_equal:today',
-                'date_fin' => 'required|date|after:date_debut',
+                'id_client'             => 'required|exists:clients,id_client',
+                'id_voiture_reservee'   => 'required|exists:voitures,id_voiture',
+                'id_garantie'           => 'required|exists:garanties,id_garantie',
+                'options_ids'           => 'nullable|array',
+                'options_ids.*'         => 'exists:options,id_option',
+                'date_debut'            => 'required|date|after_or_equal:today',
+                'date_fin'              => 'required|date|after:date_debut',
             ]);
         } catch (ValidationException $e) {
             return response()->json([
                 'message' => 'Erreur de validation.',
-                'errors' => $e->errors(),
+                'errors'  => $e->errors(),
             ], 422);
         }
 
         try {
-            $client = Client::find($request->id_client);
-            $voiture = Voiture::with('categorie')->find($request->id_voiture_reservee);
-            $garantie = Garantie::find($request->id_garantie);
-            $options = Option::whereIn('id_option', $request->options_ids ?? [])->get();
-
+            // 2) Chargements et calculs
+            $client   = Client::findOrFail($request->id_client);
+            $voiture  = Voiture::with('categorie')->findOrFail($request->id_voiture_reservee);
+            $garantie = Garantie::findOrFail($request->id_garantie);
+            $options  = Option::whereIn('id_option', $request->options_ids ?? [])->get();
 
             if ($voiture->etat !== EtatVoiture::DISPONIBLE) {
                 return response()->json([
@@ -278,55 +279,65 @@ class LocationController extends Controller
                 ], 409);
             }
 
-
             $idAgenceDepart = $voiture->id_agence;
             $idAgenceRetour = $idAgenceDepart;
 
-            $dateDebut = new \DateTime($request->date_debut);
-            $dateFin = new \DateTime($request->date_fin);
-            $duree = $dateDebut->diff($dateFin)->days;
+            $dateDebut = Carbon::parse($request->date_debut);
+            $dateFin   = Carbon::parse($request->date_fin);
+            $duree     = $dateDebut->diffInDays($dateFin);
 
-            $tarifJournalierBaseVoiture = $voiture->categorie->tarif_journalier_base ?? 0;
-            $tarifJournalierGarantie = $garantie->tarif_journalier ?? 0;
+            $tarifBase   = $voiture->categorie->tarif_journalier_base ?? 0;
+            $tarifGar    = $garantie->tarif_journalier       ?? 0;
+            $coutOptions = $options->sum(fn($opt) => ($opt->tarif_journalier ?? 0) * $duree);
 
-            $coutOptions = $options->sum(function ($option) use ($duree) {
-                return ($option->tarif_journalier ?? 0) * $duree;
-            }) ?? 0;
+            $montantTotal = ($tarifBase + $tarifGar) * $duree + $coutOptions;
 
-            $montantTotalEstime = (($tarifJournalierBaseVoiture + $tarifJournalierGarantie) * $duree) + $coutOptions;
-
-
+            // 3) Création de la réservation
             $location = new Location();
-            $location->date_debut = $request->date_debut;
-            $location->date_fin = $request->date_fin;
-            $location->date_reservation = now();
-            $location->montant_total_estime = $montantTotalEstime;
-            $location->statut = 'EN_COURS';
-            $location->id_client = $request->id_client;
-            $location->id_voiture_reservee = $request->id_voiture_reservee;
-            $location->id_agence_depart = $idAgenceDepart;
-            $location->id_agence_retour = $idAgenceRetour;
-            $location->id_garantie = $request->id_garantie;
+            $location->date_debut           = $request->date_debut;
+            $location->date_fin             = $request->date_fin;
+            $location->date_reservation     = now();
+            $location->montant_total_estime = $montantTotal;
+            $location->id_client            = $request->id_client;
+            $location->id_voiture_reservee  = $request->id_voiture_reservee;
+            $location->id_agence_depart     = $idAgenceDepart;
+            $location->id_agence_retour     = $idAgenceRetour;
+            $location->id_garantie          = $request->id_garantie;
+
+            // 4) Choix du statut selon la date_debut
+            $aujourdhui = Carbon::today();
+            if ($dateDebut->gt($aujourdhui)) {
+                $location->statut = StatutLocation::CONFIRMEE;
+            } else {
+                $location->statut = StatutLocation::EN_COURS;
+            }
 
             $location->save();
 
-            if ($request->has('options_ids') && !empty($request->options_ids)) {
+            // 5) Liaison des options
+            if (!empty($request->options_ids)) {
                 $location->options()->attach($request->options_ids);
             }
 
-            $voiture->etat = 'RESERVEE';
+            // 6) Passage de la voiture en état réservée
+            $voiture->etat = EtatVoiture::RESERVEE;
             $voiture->save();
 
-
+            // 7) Réponse
             return response()->json([
-                'message' => 'Réservation créée avec succès.',
-                'reservation' => $location->load(['client', 'voiture.categorie', 'garantie', 'options']), // Adapter le chargement des relations
+                'message'     => 'Réservation créée avec succès.',
+                'reservation' => $location->load([
+                    'client',
+                    'voiture.categorie',
+                    'garantie',
+                    'options'
+                ]),
             ], 201);
 
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la création de la réservation.',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
