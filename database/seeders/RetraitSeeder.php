@@ -15,30 +15,29 @@ class RetraitSeeder extends Seeder
      */
     public function run(): void
     {
-        $location = Location::firstOrCreate(['statut' => 'CONFIRMEE']);
-        $user = User::where('role', 'AGENT')->firstOrCreate();
+        // Récupère tous les agents
+        $agents = User::where('role', 'AGENT')->get();
 
-        $retrait = new Retrait();
-        $retrait->id_location = $location->id_location;
-        $retrait->date_heure_retrait = now()->addDay()->setTime(10, 0, 0);
-        $retrait->kilometrage_depart = 50050;
-        $retrait->niveau_carburant_depart = 'Plein';
-        $retrait->etat_general_depart = 'Bon';
-        $retrait->observations_depart = null;
-        $retrait->id_user = $user->id_user;
-        $retrait->save();
-
-        $users = User::all();
-        $locationsSansRetrait = Location::doesntHave('retrait')->get();
-
-        if ($users->isNotEmpty() && $locationsSansRetrait->isNotEmpty()) {
-            foreach ($locationsSansRetrait as $location) {
-                $user = $users->random();
-                Retrait::factory()->create([
-                    'id_location' => $location->id_location,
-                    'id_user' => $user->id_user,
-                ]);
-            }
+        if ($agents->isEmpty()) {
+            $this->command->warn('Aucun agent trouvé, impossible de semer les retraits.');
+            return;
         }
+
+        // Sélectionne uniquement les réservations terminées ou annulées
+        $locations = Location::whereIn('statut', ['TERMINEE', 'ANNULEE'])
+            ->doesntHave('retrait')
+            ->get();
+
+        foreach ($locations as $location) {
+            // Choisit un agent au hasard
+            $agent = $agents->random();
+
+            Retrait::factory()->create([
+                'id_location' => $location->id_location,
+                'id_user'     => $agent->id_user,
+            ]);
+        }
+
+        $this->command->info('Retraits semés pour ' . $locations->count() . ' réservations terminées ou annulées.');
     }
 }
