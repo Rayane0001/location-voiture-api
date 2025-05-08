@@ -10,6 +10,8 @@ class Retour extends Model
 {
     use HasFactory;
 
+    protected $primaryKey = 'id_retour';
+
     public $timestamps = false;
 
     protected $fillable = [

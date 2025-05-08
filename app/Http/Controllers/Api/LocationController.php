@@ -7,6 +7,7 @@ use App\Enums\RoleUser;
 use App\Enums\TypeDocument;
 use App\Enums\StatutLocation;
 use App\Http\Controllers\Controller;
+use App\Jobs\GenerateReturnPdf;
 use App\Models\Agence;
 use App\Models\Client;
 use App\Models\Document;
@@ -720,6 +721,10 @@ class LocationController extends Controller
             $retour->observations_retour        = $data['commentaire'];
             $retour->id_user                    = Auth::id();
             $retour->save();
+
+
+            GenerateReturnPdf::dispatch($retour->id_retour);
+
 
             return response()->json([
                 'message' => 'Retour enregistré avec succès.',
