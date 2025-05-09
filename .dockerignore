@@ -1,0 +1,16 @@
+# Ignorer les dépendances installées
+vendor
+node_modules
+
+# Ignorer les artefacts locaux
+storage/*.key
+.env
+.env.*
+.phpunit.result.cache
+.git
+.gitignore
+
+# IDE / OS
+.vscode
+.idea
+.DS_Store
