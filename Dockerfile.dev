@@ -1,5 +1,5 @@
 # Dockerfile.dev
-FROM php:8.2-cli
+FROM dh-iutl.univ-artois.fr/php:8.2-cli
 
 # Installer Git, unzip, zip, SQLite
 RUN apt-get update -y && \

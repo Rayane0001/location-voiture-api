@@ -1,5 +1,5 @@
 # Dockerfile — production
-FROM php:8.2-apache
+FROM dh-iutl.univ-artois.fr/php:8.2-apache
 
 # Installer Git, unzip, zip, SQLite
 RUN apt-get update -y && \
