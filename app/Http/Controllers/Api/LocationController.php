@@ -40,67 +40,56 @@ class LocationController extends Controller
         try {
             $user = Auth::user()->load('roles');
             $query = Location::query();
+            $role  = $user->role->value;
 
-            $userRole = $user->role->value;
-
-            if ($userRole === "ADMIN") {
-            } elseif ($userRole === "AGENT") {
-                $agentAgenceId = $user->agent->id_agence ?? null;
-                if ($agentAgenceId) {
-                    $query->where(function(Builder $q) use ($agentAgenceId) {
-                        $q->where('id_agence_depart', $agentAgenceId)
-                            ->orWhere('id_agence_retour', $agentAgenceId);
-                    });
-                } else {
-                    $query->whereRaw('1 = 0');
-                }
-
-            } elseif ($userRole === "CLIENT") {
+            if ($role === 'CLIENT') {
                 $clientId = $user->client->id_client ?? null;
                 if ($clientId) {
                     $query->where('id_client', $clientId);
                 } else {
                     $query->whereRaw('1 = 0');
                 }
-
-            } else {
+            } elseif (! in_array($role, ['ADMIN', 'AGENT'], true)) {
                 return response()->json([
                     'message' => 'Accès non autorisé.',
                 ], 403);
             }
 
-            if ($request->has('client_id')) {
+            if ($request->filled('client_id')) {
                 $query->where('id_client', $request->client_id);
             }
 
-            if ($request->has('agence_id')) {
+            if ($request->filled('agence_id')) {
                 $query->where('id_agence_depart', $request->agence_id);
             }
 
-            if ($request->has('date_debut')) {
+            if ($request->filled('date_debut')) {
                 $query->whereDate('date_debut', '>=', $request->date_debut);
             }
 
-            if ($request->has('date_fin')) {
+            if ($request->filled('date_fin')) {
                 $query->whereDate('date_fin', '<=', $request->date_fin);
             }
 
-            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options', 'retrait', 'retour']);
-
-
-            $reservations = $query->get();
-
+            $reservations = $query->with([
+                'client',
+                'voiture.categorie',
+                'agenceDepart',
+                'agenceRetour',
+                'garantie',    // singular, as defined on Location
+                'options',
+                'retrait',
+                'retour'
+            ])->get();
 
             return response()->json([
-                'message' => 'Liste des réservations récupérée avec succès.',
+                'message'      => 'Liste des réservations récupérée avec succès.',
                 'reservations' => $reservations,
-            ]);
-
+            ], 200);
         } catch (\Exception $e) {
-
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des réservations.',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
@@ -124,8 +113,8 @@ class LocationController extends Controller
 
 
             $reservations = Location::where('id_voiture_reservee', $id)
-            ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
-            ->get();
+                ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
+                ->get();
 
             return response()->json([
                 'message' => 'Liste des réservations pour la voiture ' . $id . ' récupérée avec succès.',
