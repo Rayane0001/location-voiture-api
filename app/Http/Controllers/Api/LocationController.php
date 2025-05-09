@@ -74,11 +74,6 @@ class LocationController extends Controller
 
             if ($request->has('agence_id')) {
                 $query->where('id_agence_depart', $request->agence_id);
-                // Si vous voulez filtrer par agence de retour aussi, utilisez :
-                // $query->where(function(Builder $q) use ($request) {
-                //     $q->where('id_agence_depart', $request->agence_id)
-                //       ->orWhere('id_agence_retour', $request->agence_id);
-                // });
             }
 
             if ($request->has('date_debut')) {
@@ -89,7 +84,7 @@ class LocationController extends Controller
                 $query->whereDate('date_fin', '<=', $request->date_fin);
             }
 
-            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options']);
+            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options', 'retrait', 'retour']);
 
 
             $reservations = $query->get();
@@ -423,9 +418,10 @@ class LocationController extends Controller
             }
 
             $dateDebutPrevue = Carbon::parse($reservation->date_debut);
-            $dateRetrait = Carbon::parse($request->date_retrait);
+            $dateRetrait     = Carbon::parse($request->date_retrait);
 
-            if ($dateRetrait->isBefore($dateDebutPrevue)) {
+            // Compare uniquement les dates (Y-m-d) pour autoriser le retrait le jour même
+            if ($dateRetrait->toDateString() < $dateDebutPrevue->toDateString()) {
                 return response()->json([
                     'message' => 'La date de retrait ne peut pas être antérieure à la date de début prévue de la réservation.',
                 ], 409);
