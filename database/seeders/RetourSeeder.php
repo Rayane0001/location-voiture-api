@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Location;
 use App\Models\Retour;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class RetourSeeder extends Seeder
@@ -15,32 +14,36 @@ class RetourSeeder extends Seeder
      */
     public function run(): void
     {
-        $location = Location::firstOrCreate();
-        $user = User::where('role', 'AGENT')->firstOrCreate(['role' => 'AGENT']);
+        // Récupère tous les agents
+        $agents = User::where('role', 'AGENT')->get();
 
-        $retour = new Retour();
-        $retour->id_location = $location->id_location;
-        $retour->date_heure_retour = now()->addDays(5)->setTime(16, 0, 0);
-        $retour->kilometrage_retour = 50550;
-        $retour->niveau_carburant_retour = 'Moitié';
-        $retour->etat_general_retour = 'RAS';
-        $retour->observations_retour = null;
-        $retour->id_user = $user->id_user;
-        $retour->save();
-
-
-        $users = User::all();
-        $locationsSansRetour = Location::doesntHave('retour')->get();
-
-        if ($users->isNotEmpty() && $locationsSansRetour->isNotEmpty()) {
-            foreach ($locationsSansRetour as $location) {
-                $user = $users->random();
-                Retour::factory()->create([
-                    'id_location' => $location->id_location,
-                    'id_user' => $user->id_user,
-                ]);
-            }
+        if ($agents->isEmpty()) {
+            $this->command->warn('Aucun agent trouvé, impossible de semer les retours.');
+            return;
         }
 
+        // Sélectionne uniquement les réservations qui :
+        //  - ont déjà un retrait (has('retrait'))
+        //  - n'ont pas encore de retour (doesntHave('retour'))
+        $locations = Location::has('retrait')
+            ->doesntHave('retour')
+            ->get();
+
+        if ($locations->isEmpty()) {
+            $this->command->info('Aucune réservation admissible pour semer des retours.');
+            return;
+        }
+
+        foreach ($locations as $location) {
+            // Choisit un agent au hasard
+            $agent = $agents->random();
+
+            Retour::factory()->create([
+                'id_location'         => $location->id_location,
+                'id_user'             => $agent->id_user,
+            ]);
+        }
+
+        $this->command->info('Retours semés pour ' . $locations->count() . ' réservations ayant un retrait.');
     }
 }

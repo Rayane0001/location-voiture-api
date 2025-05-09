@@ -7,6 +7,7 @@ use App\Enums\RoleUser;
 use App\Enums\TypeDocument;
 use App\Enums\StatutLocation;
 use App\Http\Controllers\Controller;
+use App\Jobs\GenerateReturnPdf;
 use App\Models\Agence;
 use App\Models\Client;
 use App\Models\Document;
@@ -26,6 +27,7 @@ use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\ValidationException;
 use App\Jobs\GenerateWithdrawalPdf;
 use App\Jobs\SendWithdrawalDocumentEmail;
+use App\Jobs\SendReturnDocumentEmail;
 use Illuminate\Support\Facades\Log;
 
 class LocationController extends Controller
@@ -73,11 +75,6 @@ class LocationController extends Controller
 
             if ($request->has('agence_id')) {
                 $query->where('id_agence_depart', $request->agence_id);
-                // Si vous voulez filtrer par agence de retour aussi, utilisez :
-                // $query->where(function(Builder $q) use ($request) {
-                //     $q->where('id_agence_depart', $request->agence_id)
-                //       ->orWhere('id_agence_retour', $request->agence_id);
-                // });
             }
 
             if ($request->has('date_debut')) {
@@ -88,7 +85,7 @@ class LocationController extends Controller
                 $query->whereDate('date_fin', '<=', $request->date_fin);
             }
 
-            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options']);
+            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options', 'retrait', 'retour']);
 
 
             $reservations = $query->get();
@@ -246,29 +243,30 @@ class LocationController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        // 1) Validation
         try {
             $request->validate([
-                'id_client' => 'required|exists:clients,id_client',
-                'id_voiture_reservee' => 'required|exists:voitures,id_voiture',
-                'id_garantie' => 'required|exists:garanties,id_garantie',
-                'options_ids' => 'nullable|array',
-                'options_ids.*' => 'exists:options,id_option',
-                'date_debut' => 'required|date|after_or_equal:today',
-                'date_fin' => 'required|date|after:date_debut',
+                'id_client'             => 'required|exists:clients,id_client',
+                'id_voiture_reservee'   => 'required|exists:voitures,id_voiture',
+                'id_garantie'           => 'required|exists:garanties,id_garantie',
+                'options_ids'           => 'nullable|array',
+                'options_ids.*'         => 'exists:options,id_option',
+                'date_debut'            => 'required|date|after_or_equal:today',
+                'date_fin'              => 'required|date|after:date_debut',
             ]);
         } catch (ValidationException $e) {
             return response()->json([
                 'message' => 'Erreur de validation.',
-                'errors' => $e->errors(),
+                'errors'  => $e->errors(),
             ], 422);
         }
 
         try {
-            $client = Client::find($request->id_client);
-            $voiture = Voiture::with('categorie')->find($request->id_voiture_reservee);
-            $garantie = Garantie::find($request->id_garantie);
-            $options = Option::whereIn('id_option', $request->options_ids ?? [])->get();
-
+            // 2) Chargements et calculs
+            $client   = Client::findOrFail($request->id_client);
+            $voiture  = Voiture::with('categorie')->findOrFail($request->id_voiture_reservee);
+            $garantie = Garantie::findOrFail($request->id_garantie);
+            $options  = Option::whereIn('id_option', $request->options_ids ?? [])->get();
 
             if ($voiture->etat !== EtatVoiture::DISPONIBLE) {
                 return response()->json([
@@ -276,55 +274,65 @@ class LocationController extends Controller
                 ], 409);
             }
 
-
             $idAgenceDepart = $voiture->id_agence;
             $idAgenceRetour = $idAgenceDepart;
 
-            $dateDebut = new \DateTime($request->date_debut);
-            $dateFin = new \DateTime($request->date_fin);
-            $duree = $dateDebut->diff($dateFin)->days;
+            $dateDebut = Carbon::parse($request->date_debut);
+            $dateFin   = Carbon::parse($request->date_fin);
+            $duree     = $dateDebut->diffInDays($dateFin);
 
-            $tarifJournalierBaseVoiture = $voiture->categorie->tarif_journalier_base ?? 0;
-            $tarifJournalierGarantie = $garantie->tarif_journalier ?? 0;
+            $tarifBase   = $voiture->categorie->tarif_journalier_base ?? 0;
+            $tarifGar    = $garantie->tarif_journalier       ?? 0;
+            $coutOptions = $options->sum(fn($opt) => ($opt->tarif_journalier ?? 0) * $duree);
 
-            $coutOptions = $options->sum(function ($option) use ($duree) {
-                return ($option->tarif_journalier ?? 0) * $duree;
-            }) ?? 0;
+            $montantTotal = ($tarifBase + $tarifGar) * $duree + $coutOptions;
 
-            $montantTotalEstime = (($tarifJournalierBaseVoiture + $tarifJournalierGarantie) * $duree) + $coutOptions;
-
-
+            // 3) Création de la réservation
             $location = new Location();
-            $location->date_debut = $request->date_debut;
-            $location->date_fin = $request->date_fin;
-            $location->date_reservation = now();
-            $location->montant_total_estime = $montantTotalEstime;
-            $location->statut = 'EN_COURS';
-            $location->id_client = $request->id_client;
-            $location->id_voiture_reservee = $request->id_voiture_reservee;
-            $location->id_agence_depart = $idAgenceDepart;
-            $location->id_agence_retour = $idAgenceRetour;
-            $location->id_garantie = $request->id_garantie;
+            $location->date_debut           = $request->date_debut;
+            $location->date_fin             = $request->date_fin;
+            $location->date_reservation     = now();
+            $location->montant_total_estime = $montantTotal;
+            $location->id_client            = $request->id_client;
+            $location->id_voiture_reservee  = $request->id_voiture_reservee;
+            $location->id_agence_depart     = $idAgenceDepart;
+            $location->id_agence_retour     = $idAgenceRetour;
+            $location->id_garantie          = $request->id_garantie;
+
+            // 4) Choix du statut selon la date_debut
+            $aujourdhui = Carbon::today();
+            if ($dateDebut->gt($aujourdhui)) {
+                $location->statut = StatutLocation::CONFIRMEE;
+            } else {
+                $location->statut = StatutLocation::EN_COURS;
+            }
 
             $location->save();
 
-            if ($request->has('options_ids') && !empty($request->options_ids)) {
+            // 5) Liaison des options
+            if (!empty($request->options_ids)) {
                 $location->options()->attach($request->options_ids);
             }
 
-            $voiture->etat = 'RESERVEE';
+            // 6) Passage de la voiture en état réservée
+            $voiture->etat = EtatVoiture::RESERVEE;
             $voiture->save();
 
-
+            // 7) Réponse
             return response()->json([
-                'message' => 'Réservation créée avec succès.',
-                'reservation' => $location->load(['client', 'voiture.categorie', 'garantie', 'options']), // Adapter le chargement des relations
+                'message'     => 'Réservation créée avec succès.',
+                'reservation' => $location->load([
+                    'client',
+                    'voiture.categorie',
+                    'garantie',
+                    'options'
+                ]),
             ], 201);
 
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la création de la réservation.',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
@@ -376,61 +384,52 @@ class LocationController extends Controller
     public function withdraw(Request $request, int $id): JsonResponse
     {
         try {
-            try {
-                $request->validate([
-                    'date_retrait' => 'required|date',
-                    'id_voiture' => 'required|exists:voitures,id_voiture',
-                    'kilometrage' => 'required|numeric|min:0',
-                    'niveau_essence' => 'required|numeric|min:0|max:100',
-                    'etat_exterieur' => 'nullable|string',
-                    'etat_interieur' => 'nullable|string',
-                    'etat_general_depart' => ['required', new Enum(EtatVoiture::class)],
-                    'commentaire' => 'nullable|string',
-                ]);
-            } catch (ValidationException $e) {
-                return response()->json([
-                    'message' => 'Erreur de validation des informations de retrait.',
-                    'errors' => $e->errors(),
-                ], 422);
-            }
+            // Validation des données de la requête
+            $request->validate([
+                'date_retrait' => 'required|date',
+                'id_voiture' => 'required|exists:voitures,id_voiture',
+                'kilometrage' => 'required|numeric|min:0',
+                'niveau_essence' => 'required|numeric|min:0|max:100',
+                'etat_exterieur' => 'nullable|string',
+                'etat_interieur' => 'nullable|string',
+                'etat_general_depart' => ['required', new Enum(EtatVoiture::class)],
+                'commentaire' => 'nullable|string',
+            ]);
 
+            // Trouver la réservation
             $reservation = Location::with(['voiture', 'retrait', 'client'])->findOrFail($id);
 
+            // Vérification si le retrait existe déjà
             if ($reservation->retrait) {
-                return response()->json([
-                    'message' => 'Une demande de retrait a déjà été enregistrée pour cette réservation.',
-                ], 409);
+                return response()->json(['message' => 'Une demande de retrait a déjà été enregistrée pour cette réservation.'], 409);
             }
 
+            // Vérification de la correspondance de la voiture réservée
             if ($request->id_voiture !== $reservation->id_voiture_reservee) {
-                return response()->json([
-                    'message' => 'L\'ID de la voiture fournie ne correspond pas à la voiture réservée pour cette location.',
-                ], 409);
+                return response()->json(['message' => 'L\'ID de la voiture fournie ne correspond pas à la voiture réservée pour cette location.'], 409);
             }
 
+            // Calcul des dates
             $dateDebutPrevue = Carbon::parse($reservation->date_debut);
             $dateRetrait = Carbon::parse($request->date_retrait);
 
-            if ($dateRetrait->isBefore($dateDebutPrevue)) {
-                return response()->json([
-                    'message' => 'La date de retrait ne peut pas être antérieure à la date de début prévue de la réservation.',
-                ], 409);
+            // Vérification de la date de retrait
+            if ($dateRetrait->toDateString() < $dateDebutPrevue->toDateString()) {
+                return response()->json(['message' => 'La date de retrait ne peut pas être antérieure à la date de début prévue de la réservation.'], 409);
             }
 
+            // Vérification de l'état de la réservation
             if ($reservation->statut !== StatutLocation::EN_COURS && $reservation->statut !== StatutLocation::CONFIRMEE) {
-                return response()->json([
-                    'message' => 'La réservation n\'est pas dans un état permettant le retrait du véhicule (statut actuel: ' . $reservation->statut->value . ').',
-                ], 409);
+                return response()->json(['message' => 'La réservation n\'est pas dans un état permettant le retrait du véhicule.'], 409);
             }
 
+            // Vérification de l'état de la voiture
             $voiture = $reservation->voiture;
             if ($voiture->etat !== EtatVoiture::RESERVEE) {
-                return response()->json([
-                    'message' => 'La voiture réservée n\'est pas dans l\'état attendu pour le retrait (état actuel: ' . $voiture->etat->value . ').',
-                ], 409);
+                return response()->json(['message' => 'La voiture réservée n\'est pas dans l\'état attendu pour le retrait.'], 409);
             }
 
-
+            // Créer un enregistrement de retrait
             $retrait = new Retrait();
             $retrait->id_location = $reservation->id_location;
             $retrait->id_user = Auth::id();
@@ -439,48 +438,46 @@ class LocationController extends Controller
             $retrait->niveau_carburant_depart = $request->niveau_essence;
             $retrait->etat_exterieur = $request->etat_exterieur;
             $retrait->etat_interieur = $request->etat_interieur;
-            $retrait->etat_general_depart= $request->etat_general_depart;
+            $retrait->etat_general_depart = $request->etat_general_depart;
             $retrait->observations_depart = $request->commentaire;
             $retrait->save();
 
-
+            // Mettre à jour la réservation et la voiture
             $reservation->statut = StatutLocation::EN_COURS;
             $reservation->save();
 
             $voiture->etat = EtatVoiture::EN_LOCATION;
             $voiture->save();
 
+            // Générer le PDF
             GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
 
+            // Vérification et envoi de l'email si le client a un email
             if ($retrait->location->client && $retrait->location->client->email) {
-                GenerateWithdrawalPdf::dispatch($retrait->id_retrait);
+                $fileName = 'retrait_' . $retrait->id_retrait . '.pdf';
+                $publicUrl = asset('storage/documents/retraits/' . $fileName);
+
+                // Déclencher l'envoi du document PDF par email
+                SendWithdrawalDocumentEmail::dispatch($retrait->location->client->email, $publicUrl);
             } else {
                 Log::warning("GenerateWithdrawalPdf Job: Client or email not found for Retrait ID {$retrait->id_retrait}. Email not sent.");
             }
 
-
+            // Retourner une réponse avec le lien vers le PDF
             return response()->json([
                 'message' => 'Retrait de la voiture pour la réservation ' . $id . ' enregistré avec succès.',
                 'retrait' => $retrait,
                 'reservation_statut' => $reservation->statut->value,
                 'voiture_etat' => $voiture->etat->value,
+                'pdf_url' => isset($publicUrl) ? $publicUrl : null,  // Lien vers le PDF
             ], 200);
 
         } catch (ModelNotFoundException $e) {
-            return response()->json([
-                'message' => 'Réservation non trouvée.',
-            ], 404);
+            return response()->json(['message' => 'Réservation non trouvée.'], 404);
         } catch (ValidationException $e) {
-            return response()->json([
-                'message' => 'Erreur de validation.',
-                'errors' => $e->errors(),
-            ], 422);
-        }
-        catch (\Exception $e) {
-            return response()->json([
-                'message' => 'Une erreur est survenue lors de l\'enregistrement du retrait du véhicule.',
-                'error' => $e->getMessage(),
-            ], 500);
+            return response()->json(['message' => 'Erreur de validation.', 'errors' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['message' => 'Une erreur est survenue lors de l\'enregistrement du retrait du véhicule.', 'error' => $e->getMessage()], 500);
         }
     }
 
@@ -590,7 +587,6 @@ class LocationController extends Controller
         }
     }
 
-
     /**
      * Cancel a specific reservation by changing its status to 'Annulée'.
      * Possible if the start date is not passed. Accessible by Client or Agent/Admin.
@@ -679,38 +675,56 @@ class LocationController extends Controller
         ]);
 
         try {
-            // 2) Charger la reservation
-            $loc = Location::with('voiture')->findOrFail($id);
+            // 2) Charger la réservation avec client et voiture
+            $loc = Location::with(['voiture', 'client'])->findOrFail($id);
 
-            if ($loc->statut === 'TERMINEE') {
+            if ($loc->statut === StatutLocation::TERMINEE->value) {
                 return response()->json(['message' => 'Cette réservation est déjà terminée.'], 400);
             }
 
             // 3) Mettre à jour l’état et kilométrage de la voiture
             $voiture = $loc->voiture;
             $voiture->kilometrage = $data['kilometrage'];
-            // Pour l’instant on met juste DISPONIBLE, on gérera plus tard EN_MAINTENANCE/REPARATION
-            $voiture->etat = \App\Enums\EtatVoiture::DISPONIBLE->value;
+            $voiture->etat = EtatVoiture::DISPONIBLE->value;
             $voiture->save();
 
-            // 4) Statut de la reservation
-            $loc->statut = 'TERMINEE';
+            // 4) Statut de la réservation
+            $loc->statut = StatutLocation::TERMINEE->value;
             $loc->save();
 
             // 5) Créer ou mettre à jour la ligne dans retours
             $retour = Retour::firstOrNew(['id_location' => $loc->id_location]);
-            $retour->date_heure_retour          = Carbon::parse($data['date_retour']);
-            $retour->kilometrage_retour         = $data['kilometrage'];
-            $retour->niveau_carburant_retour    = $data['niveau_essence'];
-            $retour->etat_exterieur             = $data['etat_exterieur'];
-            $retour->etat_interieur             = $data['etat_interieur'];
-            $retour->observations_retour        = $data['commentaire'];
-            $retour->id_user                    = Auth::id();
+            $retour->date_heure_retour       = Carbon::parse($data['date_retour']);
+            $retour->kilometrage_retour      = $data['kilometrage'];
+            $retour->niveau_carburant_retour = $data['niveau_essence'];
+            $retour->etat_exterieur          = $data['etat_exterieur']; // Utilisation de la colonne correcte
+            $retour->etat_interieur          = $data['etat_interieur']; // Utilisation de la colonne correcte
+            $retour->observations_retour     = $data['commentaire'];
+            $retour->id_user                 = Auth::id();
             $retour->save();
+
+            // 6) Génération asynchrone du PDF (vue Blade: resources/views/pdf/return.blade.php)
+            GenerateReturnPdf::dispatch($retour->id_retour);
+
+            // 7) Envoi du mail avec le PDF (job à créer ci-dessous)
+            if ($loc->client && $loc->client->email_contact) {
+                $fileName     = 'retour_' . $retour->id_retour . '_' . now()->format('Ymd_His') . '.pdf';
+                $relativePath = 'documents/retours/' . $fileName;
+                SendReturnDocumentEmail::dispatch(
+                    $loc->client->email_contact,
+                    $relativePath
+                );
+            } else {
+                Log::warning("SendReturnDocumentEmail: email client manquant pour Retour ID {$retour->id_retour}");
+            }
+
+            // 8) URL publique du PDF
+            $publicUrl = asset('storage/documents/retours/' . $fileName);
 
             return response()->json([
                 'message' => 'Retour enregistré avec succès.',
-                // tu peux renvoyer $retour si besoin
+                'retour'  => $retour,
+                'pdf_url' => $publicUrl,
             ], 200);
 
         } catch (ModelNotFoundException $e) {

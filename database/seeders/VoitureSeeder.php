@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Agence;
 use App\Models\Categorie;
 use App\Models\Voiture;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class VoitureSeeder extends Seeder
@@ -18,17 +17,28 @@ class VoitureSeeder extends Seeder
         $agence = Agence::factory()->create();
         $categorie = Categorie::factory()->create();
 
-        $voiture = new Voiture();
-        $voiture->immatriculation = 'AB-123-CD';
-        $voiture->marque = 'Renault';
-        $voiture->modele = 'Clio';
-        $voiture->annee = 2020;
-        $voiture->kilometrage = 50000;
-        $voiture->etat = 'DISPONIBLE';
-        $voiture->id_agence = $agence->id_agence;
-        $voiture->id_categorie = $categorie->id;
-        $voiture->save();
+        // Création de 4 voitures spécifiques (pour les 4 cas manuels)
+        $voitures = [
+            ['AB-123-CD', 'Renault', 'Clio'],
+            ['CD-456-EF', 'Peugeot', '208'],
+            ['EF-789-GH', 'Citroen', 'C3'],
+            ['GH-012-IJ', 'Toyota', 'Yaris'],
+        ];
 
+        foreach ($voitures as [$immat, $marque, $modele]) {
+            Voiture::create([
+                'immatriculation' => $immat,
+                'marque'          => $marque,
+                'modele'          => $modele,
+                'annee'           => 2020,
+                'kilometrage'     => 50000,
+                'etat'            => 'DISPONIBLE',
+                'id_agence'       => $agence->id_agence,
+                'id_categorie'    => $categorie->id,
+            ]);
+        }
+
+        // Génération de 10 voitures aléatoires supplémentaires
         if (Agence::count() > 0 && Categorie::count() > 0) {
             Voiture::factory()->count(10)->create();
         }

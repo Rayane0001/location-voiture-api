@@ -5,12 +5,11 @@ namespace Database\Factories;
 use App\Models\Agence;
 use App\Models\Client;
 use App\Models\Garantie;
-use App\Models\User;
 use App\Models\Voiture;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Model>
+ * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Location>
  */
 class LocationFactory extends Factory
 {
@@ -21,44 +20,44 @@ class LocationFactory extends Factory
      */
     public function definition(): array
     {
+        // On tire une date de début entre -2 semaines et +2 semaines
+        $dateDebut = $this->faker->dateTimeBetween('-2 weeks', '+2 weeks');
+        // On fixe la fin quelques jours après
+        $dateFin   = (clone $dateDebut)->modify('+'.mt_rand(1, 7).' days');
+        $today     = new \DateTime();
 
-        $client = Client::InRandomOrder()->first();
-
-        if(!$client) {
-            $client = Client::factory()->create();
+        // Détermination automatique du statut selon les dates
+        if ($dateDebut > $today) {
+            $statut = 'CONFIRMEE';
+        } elseif ($dateFin < $today) {
+            $statut = 'TERMINEE';
+        } else {
+            $statut = 'EN_COURS';
         }
 
-        $voiture = Voiture::inRandomOrder()->first();
-
-        if (!$voiture) {
-            $voiture = Voiture::factory()->create();
+        // 10% de chances de forcer un statut ANNULÉ
+        if ($this->faker->boolean(10)) {
+            $statut = 'ANNULEE';
         }
 
-        $agenceDepart = Agence::inRandomOrder()->first();
-        if (!$agenceDepart) {
-            $agenceDepart = Agence::factory()->create();
-        }
+        // Récupération ou création de toutes les entités liées
+        $client        = Client::inRandomOrder()->first()  ?? Client::factory()->create();
+        $voiture       = Voiture::inRandomOrder()->first() ?? Voiture::factory()->create();
+        $agenceDepart  = Agence::inRandomOrder()->first() ?? Agence::factory()->create();
+        $agenceRetour  = Agence::inRandomOrder()->first() ?? Agence::factory()->create();
+        $garantie      = Garantie::inRandomOrder()->first() ?? Garantie::factory()->create();
 
-        $agenceRetour = Agence::inRandomOrder()->first();
-        if (!$agenceRetour) {
-            $agenceRetour = Agence::factory()->create();
-        }
-
-        $garantie = Garantie::inRandomOrder()->first();
-        if (!$garantie) {
-            $garantie = Garantie::factory()->create();
-        }
         return [
-            'date_debut' => $this->faker->dateTimeBetween('now', '+1 week'),
-            'date_fin' => $this->faker->dateTimeBetween('+1 week', '+2 weeks'),
-            'date_reservation' => now(),
-            'montant_total_estime' => $this->faker->randomFloat(2, 100, 1000),
-            'statut' => $this->faker->randomElement(['CONFIRMEE', 'EN_COURS', 'TERMINEE', 'ANNULEE']),
-            'id_client' => $client->id_client,
-            'id_voiture_reservee' => $voiture->id_voiture,
-            'id_agence_depart' => $agenceDepart->id_agence,
-            'id_agence_retour' => $agenceRetour->id_agence,
-            'id_garantie' => $garantie->id_garantie,
+            'date_debut'             => $dateDebut,
+            'date_fin'               => $dateFin,
+            'date_reservation'       => now(),
+            'montant_total_estime'   => $this->faker->randomFloat(2, 100, 1000),
+            'statut'                 => $statut,
+            'id_client'              => $client->id_client,
+            'id_voiture_reservee'    => $voiture->id_voiture,
+            'id_agence_depart'       => $agenceDepart->id_agence,
+            'id_agence_retour'       => $agenceRetour->id_agence,
+            'id_garantie'            => $garantie->id_garantie,
         ];
     }
 }
