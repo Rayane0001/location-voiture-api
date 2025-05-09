@@ -11,7 +11,9 @@ variables:
 lint:
   image: php:8.2-cli-alpine
   stage: lint
-  tags: [qdev]
+  tags:
+    - qdev
+
   before_script:
     - apk add --no-cache git unzip
     # On suppose que php-cs-fixer.phar est déjà à la racine
@@ -26,7 +28,9 @@ lint:
 test:
   image: php:8.2-cli-alpine
   stage: test
-  tags: [qdev]
+  tags:
+    - qdev
+
   before_script:
     - apk add --no-cache sqlite git unzip icu-libs oniguruma-dev libzip-dev
     - docker-php-ext-install pdo pdo_sqlite mbstring intl zip
