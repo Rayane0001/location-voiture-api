@@ -234,47 +234,47 @@ class ClientController extends Controller
     {
         try {
             $request->validate([
-                'nom' => 'required|string|max:255',
-                'prenom' => 'required|string|max:255',
-                'adresse' => 'required|string|max:255',
-                'code_postal' => 'required|string|max:10',
-                'ville' => 'required|string|max:255',
-                'pays' => 'required|string|max:255',
-                'telephone' => 'required|string|max:20',
-                'email_contact' => 'required|string|email|max:255|unique:users,email',
+                'nom'             => 'required|string|max:255',
+                'prenom'          => 'required|string|max:255',
+                'adresse'         => 'required|string|max:255',
+                'code_postal'     => 'required|string|max:10',
+                'ville'           => 'required|string|max:255',
+                'pays'            => 'required|string|max:255',
+                'telephone'       => 'required|string|max:20',
+                'date_naissance'  => 'required|date',
+                'email_contact'   => 'required|string|email|max:255|unique:clients,email_contact',
             ]);
         } catch (ValidationException $e) {
             return response()->json([
                 'message' => 'Validation error',
-                'errors' => $e->errors(),
+                'errors'  => $e->errors(),
             ], 422);
         }
 
         try {
             $client = new Client();
-            $client->nom = $request->nom;
-            $client->prenom = $request->prenom;
-            $client->adresse = $request->adresse;
-            $client->code_postal = $request->code_postal;
-            $client->ville = $request->ville;
-            $client->pays = $request->pays;
-            $client->telephone = $request->telephone;
-            $client->date_naissance = $request->date_naissance;
-            $client->email_contact = $request->email;
+            $client->nom                  = $request->nom;
+            $client->prenom               = $request->prenom;
+            $client->adresse              = $request->adresse;
+            $client->code_postal          = $request->code_postal;
+            $client->ville                = $request->ville;
+            $client->pays                 = $request->pays;
+            $client->telephone            = $request->telephone;
+            $client->date_naissance       = $request->date_naissance;
+            $client->email_contact        = $request->email_contact;     // ← correct !
+            // les autres champs optionnels si besoin...
             $client->save();
 
             return response()->json([
                 'message' => 'Client créé avec succès.',
-                'client' => $client,
+                'client'  => $client,
             ], 201);
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Error creating client',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
-
     }
 
     /**
