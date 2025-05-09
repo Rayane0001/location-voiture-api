@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\GarantieController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Api\AgenceController;
@@ -29,11 +30,18 @@ Route::get('/garanties', [GarantieController::class, 'index']);
 Route::middleware('auth:sanctum')->group(function () {
     // Auth
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me', function (Request $request) {
-        return $request->user();
-    });
-    Route::get('/client', [ClientController::class, 'showAuthenticatedClient']);
 
+    // Retourne l'utilisateur connecté avec son client et les réservations du client
+    Route::get('/me', function(Request $request) {
+        return $request->user()
+            ->load([
+                'client.locations.voiture',
+                'client.user'
+            ]);
+    });
+
+    // Retourne uniquement le client métier lié à l'utilisateur connecté
+    Route::get('/client', [ClientController::class, 'showAuthenticatedClient']);
 
     // Reservations
     Route::post('/reservations', [LocationController::class, 'store'])->middleware('role:Agent|Admin');
@@ -48,8 +56,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reservations/{id}/retrait', [LocationController::class, 'withdraw'])->middleware('role:Agent|Admin');
     Route::post('/reservations/{id}/retour', [LocationController::class, 'retourVoiture'])->middleware('role:Client|Agent|Admin');
 
-
-
     // Détail, modification et suppression des clients (auth + rôles)
     Route::get('/clients/{id}', [ClientController::class, 'show']);
     Route::put('/clients/{id}', [ClientController::class, 'update'])->middleware('role:Admin');
@@ -59,6 +65,4 @@ Route::middleware('auth:sanctum')->group(function () {
     // Création du user lié au client
     Route::post('/clients/{id}/conducteur', [ClientController::class, 'updateConductorInfo']);
     Route::post('/clients/{id}/facturation', [ClientController::class, 'updateFactureInfo']);
-
-
 });

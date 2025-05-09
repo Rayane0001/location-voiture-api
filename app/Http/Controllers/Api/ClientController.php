@@ -396,25 +396,29 @@ class ClientController extends Controller
     public function showAuthenticatedClient(): JsonResponse
     {
         try {
-
             $user = Auth::user();
 
-            $client = $user->client()->with(['user'])->firstOrFail();
+            // Charger le client avec les locations (+ voitures) et l'user
+            $client = $user
+                ->client()
+                ->with([
+                    'user',
+                    'locations.voiture',
+                ])
+                ->firstOrFail();
 
             return response()->json([
                 'message' => 'Informations du client connecté récupérées avec succès.',
-                'client' => $client,
+                'client'  => $client,
             ]);
-
         } catch (ModelNotFoundException $e) {
             return response()->json([
                 'message' => 'Aucun enregistrement client trouvé pour l\'utilisateur connecté.',
             ], 404);
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des informations du client connecté.',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
