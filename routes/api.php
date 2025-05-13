@@ -25,6 +25,7 @@ Route::get('/voitures/agence/{id}', [VoitureController::class, 'indexByAgence'])
 Route::get('/categories', [CategorieController::class, 'index']);
 Route::get('/options', [OptionController::class, 'index']);
 Route::get('/garanties', [GarantieController::class, 'index']);
+Route::post('/clients/{id}/auth', [ClientController::class, 'createAuthUser']);
 
 Route::middleware('auth:sanctum')->group(function () {
     // Auth
