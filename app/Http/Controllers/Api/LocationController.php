@@ -515,7 +515,7 @@ class LocationController extends Controller
 
             if ($newVoitureId !== $oldVoitureId) {
                 $newVoiture = Voiture::find($newVoitureId);
-                if (!$newVoiture || $newVoiture->etat !== 'DISPONIBLE') {
+                if (!$newVoiture || $newVoiture->etat->value !== 'DISPONIBLE') {
                     return response()->json([
                         'message' => 'La nouvelle voiture sélectionnée n\'est pas disponible.',
                     ], 409);
