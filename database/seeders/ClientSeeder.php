@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Client;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class ClientSeeder extends Seeder
@@ -14,34 +13,72 @@ class ClientSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = new User();
-        $user->name = 'Jhon Doe';
-        $user->email = 'test@gmail.com';
-        $user->password = bcrypt('password');
-        $user->role = 'CLIENT';
-        $user->save();
+        // Vérifier si l'email existe déjà avant de créer l'utilisateur
+        $clientUser = User::firstOrCreate(
+            ['email' => 'client@example.com'], // Chercher un utilisateur existant avec cet email
+            [
+                'name' => 'Client User',
+                'password' => bcrypt('password'),
+                'role' => 'CLIENT',
+            ]
+        );
+        $clientUser->assignRole('Client');
 
-        $client = new Client();
-        $client->nom = 'jhon';
-        $client->prenom = 'Doe';
-        $client->telephone = '0123456789';
-        $client->date_naissance = '1990-01-01';
-        $client->num_permis = 'PERMIS123';
-        $client->date_delivrance_permis = '2010-01-01';
-        $client->pays_delivrance_permis = 'France';
-        $client->adresse = '1 rue Exemple';
-        $client->code_postal = '75000';
-        $client->ville = 'Paris';
-        $client->pays = 'France';
-        $client->adresse_facturation = '1 rue Exemple';
-        $client->code_postal_facturation = '75000';
-        $client->ville_facturation = 'Paris';
-        $client->pays_facturation = 'France';
-        $client->email_contact = 'test@gmail.com';
-        $client->save();
+        // Vérifier si un client avec ce user existe, sinon créer
+        $client = Client::firstOrCreate(
+            ['id_user' => $clientUser->id_user], // Chercher un client associé à cet utilisateur
+            [
+                'nom' => 'Client',
+                'prenom' => 'User',
+                'email_contact' => 'client@example.com',
+                'telephone' => '0123456789',
+                'date_naissance' => '1990-01-01',
+                'num_permis' => 'PERMIS123',
+                'date_delivrance_permis' => '2010-01-01',
+                'pays_delivrance_permis' => 'France',
+                'adresse' => '1 rue Exemple',
+                'code_postal' => '75000',
+                'ville' => 'Paris',
+                'pays' => 'France',
+                'adresse_facturation' => '1 rue Exemple',
+                'code_postal_facturation' => '75000',
+                'ville_facturation' => 'Paris',
+                'pays_facturation' => 'France',
+            ]
+        );
 
-        if (User::where('role', 'CLIENT')->count() > 0) {
-            Client::factory()->count(5)->create();
-        }
+        // Ajouter d'autres clients de manière similaire
+        // Exemple pour un autre utilisateur
+        $anotherClientUser = User::firstOrCreate(
+            ['email' => 'janedoe@example.com'],
+            [
+                'name' => 'Jane Doe',
+                'password' => bcrypt('password'),
+                'role' => 'CLIENT',
+            ]
+        );
+        $anotherClientUser->assignRole('Client');
+
+        $anotherClient = Client::firstOrCreate(
+            ['id_user' => $anotherClientUser->id_user],
+            [
+                'nom' => 'Doe',
+                'prenom' => 'Jane',
+                'email_contact' => 'janedoe@example.com',
+                'telephone' => '0123456789',
+                'date_naissance' => '1992-05-14',
+                'num_permis' => 'PERMIS456',
+                'date_delivrance_permis' => '2012-05-14',
+                'pays_delivrance_permis' => 'France',
+                'adresse' => '123 rue Exemplar',
+                'code_postal' => '75001',
+                'ville' => 'Paris',
+                'pays' => 'France',
+                'adresse_facturation' => '123 rue Exemplar',
+                'code_postal_facturation' => '75001',
+                'ville_facturation' => 'Paris',
+                'pays_facturation' => 'France',
+            ]
+        );
     }
 }

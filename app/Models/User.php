@@ -4,7 +4,9 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\RoleUser;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -12,7 +14,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable,HasApiTokens,HasRoles;
 
     protected $primaryKey = 'id_user';
@@ -54,12 +56,12 @@ class User extends Authenticatable
         ];
     }
 
-    public function agent()
+    public function agent(): HasOne
     {
         return $this->hasOne(Agent::class, 'id_user', 'id_user');
     }
 
-    public function client()
+    public function client(): HasOne
     {
         return $this->hasOne(Client::class, 'id_user', 'id_user');
     }

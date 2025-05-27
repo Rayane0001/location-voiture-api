@@ -15,7 +15,6 @@ use App\Http\Controllers\Api\ClientController;
 Route::post('/login', [AuthController::class, 'login']);
 
 // Clients publics (listing & création sans compte)
-Route::post('/clients', [ClientController::class, 'store']);
 Route::get('/clients', [ClientController::class, 'index']);
 
 // Données publiques
@@ -35,7 +34,6 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::get('/client', [ClientController::class, 'showAuthenticatedClient']);
 
-
     // Reservations
     Route::post('/reservations', [LocationController::class, 'store'])->middleware('role:Agent|Admin');
     Route::get('/reservations', [LocationController::class, 'index']);
@@ -47,17 +45,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reservations/{id}/retrait', [LocationController::class, 'withdraw'])->middleware('role:Agent|Admin');
     Route::post('/reservations/{id}/retour', [LocationController::class, 'retourVoiture'])->middleware('role:Client|Agent|Admin');
 
-
-
     // Détail, modification et suppression des clients (auth + rôles)
     Route::get('/clients/{id}', [ClientController::class, 'show']);
-    Route::put('/clients/{id}', [ClientController::class, 'update'])->middleware('role:Admin');
-    Route::delete('/clients/{id}', [ClientController::class, 'destroy'])->middleware('role:Admin');
+    Route::put('/clients/{id}', [ClientController::class, 'update']);
+    Route::delete('/clients/{id}', [ClientController::class, 'destroy'])->middleware('role:Agent|Admin');
     Route::post('/reservations/annule/{id}', [LocationController::class, 'cancel']);
 
     // Création du user lié au client
+    Route::post('/clients/{id}/auth', [ClientController::class, 'createAuthUser']);
     Route::post('/clients/{id}/conducteur', [ClientController::class, 'updateConductorInfo']);
     Route::post('/clients/{id}/facturation', [ClientController::class, 'updateFactureInfo']);
-
+    Route::post('/clients', [ClientController::class, 'store']);
 
 });

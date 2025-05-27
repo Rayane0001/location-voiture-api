@@ -40,67 +40,56 @@ class LocationController extends Controller
         try {
             $user = Auth::user()->load('roles');
             $query = Location::query();
+            $role  = $user->role->value;
 
-            $userRole = $user->role->value;
-
-            if ($userRole === "ADMIN") {
-            } elseif ($userRole === "AGENT") {
-                $agentAgenceId = $user->agent->id_agence ?? null;
-                if ($agentAgenceId) {
-                    $query->where(function(Builder $q) use ($agentAgenceId) {
-                        $q->where('id_agence_depart', $agentAgenceId)
-                            ->orWhere('id_agence_retour', $agentAgenceId);
-                    });
-                } else {
-                    $query->whereRaw('1 = 0');
-                }
-
-            } elseif ($userRole === "CLIENT") {
+            if ($role === 'CLIENT') {
                 $clientId = $user->client->id_client ?? null;
                 if ($clientId) {
                     $query->where('id_client', $clientId);
                 } else {
                     $query->whereRaw('1 = 0');
                 }
-
-            } else {
+            } elseif (! in_array($role, ['ADMIN', 'AGENT'], true)) {
                 return response()->json([
                     'message' => 'Accès non autorisé.',
                 ], 403);
             }
 
-            if ($request->has('client_id')) {
+            if ($request->filled('client_id')) {
                 $query->where('id_client', $request->client_id);
             }
 
-            if ($request->has('agence_id')) {
+            if ($request->filled('agence_id')) {
                 $query->where('id_agence_depart', $request->agence_id);
             }
 
-            if ($request->has('date_debut')) {
+            if ($request->filled('date_debut')) {
                 $query->whereDate('date_debut', '>=', $request->date_debut);
             }
 
-            if ($request->has('date_fin')) {
+            if ($request->filled('date_fin')) {
                 $query->whereDate('date_fin', '<=', $request->date_fin);
             }
 
-            $query->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options', 'retrait', 'retour']);
-
-
-            $reservations = $query->get();
-
+            $reservations = $query->with([
+                'client',
+                'voiture.categorie',
+                'agenceDepart',
+                'agenceRetour',
+                'garantie',    // singular, as defined on Location
+                'options',
+                'retrait',
+                'retour'
+            ])->get();
 
             return response()->json([
-                'message' => 'Liste des réservations récupérée avec succès.',
+                'message'      => 'Liste des réservations récupérée avec succès.',
                 'reservations' => $reservations,
-            ]);
-
+            ], 200);
         } catch (\Exception $e) {
-
             return response()->json([
                 'message' => 'Une erreur est survenue lors de la récupération des réservations.',
-                'error' => $e->getMessage(),
+                'error'   => $e->getMessage(),
             ], 500);
         }
     }
@@ -124,8 +113,8 @@ class LocationController extends Controller
 
 
             $reservations = Location::where('id_voiture_reservee', $id)
-            ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
-            ->get();
+                ->with(['client', 'voiture.categorie', 'agenceDepart', 'agenceRetour', 'garantie', 'options'])
+                ->get();
 
             return response()->json([
                 'message' => 'Liste des réservations pour la voiture ' . $id . ' récupérée avec succès.',
@@ -193,8 +182,6 @@ class LocationController extends Controller
             ], 500);
         }
     }
-
-
 
     /**
      * Retrieve a list of reservations for a specific client.
@@ -740,10 +727,105 @@ class LocationController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Détermine l’état final de la voiture.
+     */
+    protected function determineEtatVoiture(string $exterieur, string $interieur): string
+    {
+        // Par exemple : si très abîmée → EN_REPARATION, sinon s’il y a des dégâts → EN_MAINTENANCE
+        if (stripos($exterieur,'réparation')!==false || stripos($interieur,'réparation')!==false) {
+            return EtatVoiture::EN_REPARATION->value;
+        }
+        if (stripos($exterieur,'maintenance')!==false || stripos($interieur,'maintenance')!==false) {
+            return EtatVoiture::EN_MAINTENANCE->value;
+        }
+        return EtatVoiture::DISPONIBLE->value;
+    }
+
+    /**
+     * Calcule les avenants de pénalités.
+     */
+    protected function calculateAvenants(Location $loc, array $data): array
+    {
+        $avs = [];
+        // Exemple : excès de kilométrage
+        if ($data['kilometrage'] > $loc->voiture->kilometrage) {
+            $diff = $data['kilometrage'] - $loc->voiture->kilometrage;
+            $avs[] = [
+                'reservation_id'=>$loc->id,
+                'description'=>"Excès de kilométrage (+{$diff} km)",
+                'montant'=> $diff * 0.10
+            ];
+        }
+        // Exemple : plein pas refait
+        if ($data['niveau_essence'] < 100) {
+            $avs[] = [
+                'reservation_id'=>$loc->id,
+                'description'=>'Niveau d’essence insuffisant',
+                'montant'=> 50
+            ];
+        }
+        return $avs;
+    }
+
+    /**
+     * Permet de téléchargé le PDF de retour d'une réservation
+     */
+    public function downloadRetourPdf(string $id)
+    {
+        // 1. Charger la réservation et vérifier le droit
+        $loc = Location::with(['client','voiture.categorie','options'])
+            ->findOrFail($id);
+
+        // 2. Générer le HTML
+        $html = view('pdf.retour_voiture', compact('loc'))->render();
+
+        // 3. Générer le PDF
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4','portrait');
+        $dompdf->render();
+
+        // 4. Retourner directement le stream
+        return response($dompdf->output(), 200)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition',
+                'attachment; filename="retour_reservation_'.$loc->id.'.pdf"');
+    }
+
+
+    /**
+     * Supprime la réservation (elle est utilisée par exemple pour en annuler)
      */
     public function destroy(string $id)
     {
-        //
+        try {
+            $location = Location::with('voiture')->findOrFail($id);
+
+            // 1. Interdire si date_debut dépassée
+            if (new \DateTime($location->date_debut) <= new \DateTime()) {
+                return response()->json([
+                    'message' => 'La réservation ne peut plus être annulée (date de début dépassée).'
+                ], 409);
+            }
+
+            // 2. Mettre à jour le statut
+            $location->statut = 'ANNULEE';
+            $location->save();
+
+            // 3. Remettre la voiture en disponible
+            $voiture = $location->voiture;
+            $voiture->etat = 'DISPONIBLE';
+            $voiture->save();
+
+            return response()->json([
+                'message' => 'Réservation annulée avec succès.'
+            ]);
+        }
+        catch (ModelNotFoundException $e) {
+            return response()->json(['message' => 'Réservation non trouvée.'], 404);
+        }
+        catch (\Exception $e) {
+            return response()->json(['message' => 'Erreur serveur.'], 500);
+        }
     }
 }

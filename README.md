@@ -1,66 +1,261 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# 📦 API Laravel – Location de Voitures
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Ce dépôt contient l’API backend de notre projet SAE S4.A.01 de location de voitures, développée en Laravel (RESTful). L’API permet aux utilisateurs de s’inscrire, se connecter, réserver des voitures, et aux agents/administrateurs de gérer les clients, véhicules, réservations, documents PDF, etc.
 
-## About Laravel
+## 🚀 Présentation
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+L’API offre des fonctionnalités robustes de gestion d’un parc de voitures à louer, incluant :
+- Authentification sécurisée via tokens (Laravel Sanctum)
+- Gestion des rôles (Client, Agent, Admin)
+- Réservations de voitures entre agences différentes
+- Génération de documents PDF (contrat de retrait, état de retour...)
+- Notifications par mail avec pièces jointes
+- Gestion dynamique des utilisateurs, voitures, agences, options, garanties
+- Possibilité d’avenants sur les contrats
+- Système de retrait/retour de véhicules effectué par agents
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 📊 Auto-évaluation
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Élément | Avancement |
+|--------|------------|
+| Architecture RESTful propre | ✅ 95%      |
+| Contrôleurs API Laravel | ✅ 95%      |
+| Sécurité (Sanctum, middleware, roles) | ✅ 95%      |
+| Relations Eloquent complexes | ✅ 95%      |
+| Génération de PDF / Emails | ✅ 95%      |
+| Seeder / Migrations complètes | ✅ 95%      |
+| Dockerisation | ✅ 95%      |
+| CI/CD GitLab | ✅ 95%      |
 
-## Learning Laravel
+--> Il y a surement encore des bugs etc, mais l’essentiel des fonctionnalités est implémenté et testé.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## 👥 Répartition des tâches
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+| Fonctionnalité / Fichier | Rayane Rousseau | Sacha Faucquet |
+|--------------------------|-----------------|----------------|
+| API Laravel (modèles, contrôleurs, routes) | 10%             | 90%            |
+| Sécurité & Authentification (Sanctum, rôles) | 10%             | 90%            |
+| Génération PDF & mails | 20%             | 80%            |
+| Dockerisation & CI/CD | 100%            | 0%             |
+| Tests & Validation | 50%             | 50%            |
+| README, UML, Organisation GIT | 50%             | 50%            |
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 📐 Diagramme de classes
 
-## Laravel Sponsors
+```plantuml
+@startuml
+skinparam classAttributeIconSize 0
+hide empty members
+skinparam linetype ortho
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+enum EtatVoiture {
+DISPONIBLE
+RESERVEE
+EN_LOCATION
+EN_MAINTENANCE
+EN_REPARATION
+}
 
-### Premium Partners
+enum RoleUser {
+CLIENT
+AGENT
+}
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+enum StatutLocation {
+CONFIRMEE
+EN_COURS
+TERMINEE
+ANNULEE
+}
 
-## Contributing
+enum TypeDocument {
+FACTURE_PROVISOIRE
+CONTRAT_RETRAIT
+ETAT_RETOUR
+FACTURE_FINALE
+}
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+class Agence {
++id_agence: Integer
++nom: String
++adresse: String
++ville: String
++code_postal: String
+}
 
-## Code of Conduct
+class Categorie {
++id_categorie: Integer
++nom: String
++description: String
++tarif_journalier_base: Float
+}
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+class Option {
++id_option: Integer
++nom: String
++description: String
++tarif_journalier: Float
+}
 
-## Security Vulnerabilities
+class Garantie {
++id_garantie: Integer
++nom: String
++description: String
++tarif_journalier: Float
+}
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+class Voiture {
++id_voiture: Integer
++immatriculation: String
++marque: String
++modele: String
++annee: Integer
++kilometrage: Integer
++etat: EtatVoiture
++id_agence: Integer
++id_categorie: Integer
+}
 
-## License
+class User {
++id_user: Integer
++email: String
++mot_de_passe_hash: String
++role: RoleUser
++date_creation: DateTime
+}
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+class Client {
++id_client: Integer
++id_user: Integer
++nom: String
++prenom: String
++telephone: String
++date_naissance: Date
++num_permis: String
++date_delivrance_permis: Date
++pays_delivrance_permis: String
++adresse_facturation: String
++code_postal_facturation: String
++ville_facturation: String
++pays_facturation: String
+}
+
+class Agent {
++id_agent: Integer
++id_user: Integer
++nom: String
++prenom: String
++id_agence_affectation: Integer
+}
+
+class Location {
++id_location: Integer
++date_debut: DateTime
++date_fin: DateTime
++date_reservation: DateTime
++montant_total_estime: Float
++statut: StatutLocation
++id_client: Integer
++id_voiture_reservee: Integer
++id_agence_depart: Integer
++id_agence_retour: Integer
++id_garantie: Integer
+}
+
+class Retrait {
++id_retrait: Integer
++id_location: Integer
++date_heure_retrait: DateTime
++kilometrage_depart: Integer
++niveau_carburant_depart: String
++etat_general_depart: String
++observations_depart: String
++id_user: Integer
+}
+
+class Retour {
++id_retour: Integer
++id_location: Integer
++date_heure_retour: DateTime
++kilometrage_retour: Integer
++niveau_carburant_retour: String
++etat_general_retour: String
++observations_retour: String
++id_user: Integer
+}
+
+class Avenant {
++id_avenant: Integer
++id_location: Integer
++description: String
++montant: Float
++date_ajout: DateTime
+}
+
+class Document {
++id_document: Integer
++id_location: Integer
++type_document: TypeDocument
++chemin_fichier: String
++date_generation: DateTime
+}
+
+User "1" -- "0..1" Client : est_un
+User "1" -- "0..1" Agent : est_un
+Agence "1" -- "*" Agent : affecte
+Agence "1" -- "*" Voiture : possède
+Categorie "1" -- "*" Voiture : classifie
+Client "1" -- "*" Location : effectue
+Location "1" -- "0..1" Retrait : concerne
+Location "1" -- "0..1" Retour : concerne
+Location "1" -- "*" Avenant : peut_avoir
+Location "1" -- "0..*" Document : genere
+Location "1" -- "0..1" Garantie : choisit
+Location "*" -- "*" Option : inclut
+Location "1" -- "1" Voiture : voiture_reservee
+Location "1" -- "1" Agence : agence_depart
+Location "0..1" -- "1" Agence : agence_retour
+User "1" -- "*" Retrait : effectue
+User "1" -- "*" Retour : effectue
+@enduml
+```
+
+## 🛠️ Installation & Lancement
+
+### 1. Prérequis
+
+- PHP >= 8.1
+- Composer
+- Laravel 10+
+- Docker (optionnel)
+
+### 2. Installer
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Ensuite :
+
+```bash
+php artisan migrate:fresh --seed
+php artisan config:clear
+php artisan cache:clear
+php artisan route:clear
+php artisan view:clear
+composer dump-autoload
+php artisan serve
+```
+
+### 3. Docker (enregistré dans le registre de l’université)
+
+> ⚠️ Vous devez être connecté à la connexion de l’université (pour faire fonctionner le registre dh-iutl.univ-artois.fr) 
+
+```bash
+docker build -t dh-iutl.univ-artois.fr/location-voiture-api .
+docker run -p 8000:8000 dh-iutl.univ-artois.fr/location-voiture-api
+```
+
+---
