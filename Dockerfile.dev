@@ -1,0 +1,34 @@
+# Dockerfile.dev
+FROM dh-iutl.univ-artois.fr/php:8.2-cli
+
+# Installer Git, unzip, zip, SQLite
+RUN apt-get update -y && \
+    apt-get install -y --no-install-recommends \
+      git unzip zip sqlite3 libsqlite3-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Installer Composer
+RUN php -r "copy('https://getcomposer.org/installer','composer-setup.php');" && \
+    php composer-setup.php --install-dir=/usr/local/bin --filename=composer && \
+    rm composer-setup.php
+
+WORKDIR /app
+
+# Copier tout le code
+COPY . .
+
+# Préparer .env et dossiers nécessaires
+RUN if [ -f .env.example ]; then cp .env.example .env; else touch .env; fi && \
+    mkdir -p storage bootstrap/cache && \
+    chown -R www-data:www-data storage bootstrap/cache
+
+# Installer les dépendances PHP (inclut post-autoload-dump)
+RUN composer install --no-interaction --prefer-dist
+
+# Préparer la base de données
+RUN php artisan key:generate && \
+    php artisan migrate:fresh --seed
+
+EXPOSE 8000
+
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
