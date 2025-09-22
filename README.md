@@ -1,235 +1,85 @@
-# 📦 API Laravel – Location de Voitures
+# 📦 Laravel API – Car Rental System
 
-Ce dépôt contient l’API backend de notre projet SAE S4.A.01 de location de voitures, développée en Laravel (RESTful). L’API permet aux utilisateurs de s’inscrire, se connecter, réserver des voitures, et aux agents/administrateurs de gérer les clients, véhicules, réservations, documents PDF, etc.
+This repository contains the backend API for our SAE S4.A.01 car rental project, developed in Laravel (RESTful). The API allows users to register, login, book cars, and enables agents/administrators to manage clients, vehicles, reservations, PDF documents, etc.
 
-## 🚀 Présentation
+## 🚀 Overview
 
-L’API offre des fonctionnalités robustes de gestion d’un parc de voitures à louer, incluant :
-- Authentification sécurisée via tokens (Laravel Sanctum)
-- Gestion des rôles (Client, Agent, Admin)
-- Réservations de voitures entre agences différentes
-- Génération de documents PDF (contrat de retrait, état de retour...)
-- Notifications par mail avec pièces jointes
-- Gestion dynamique des utilisateurs, voitures, agences, options, garanties
-- Possibilité d’avenants sur les contrats
-- Système de retrait/retour de véhicules effectué par agents
+The API offers robust features for managing a car rental fleet, including:
+- Secure authentication via tokens (Laravel Sanctum)
+- Role management (Client, Agent, Admin)
+- Car reservations between different agencies
+- PDF document generation (pickup contract, return statement...)
+- Email notifications with attachments
+- Dynamic management of users, cars, agencies, options, guarantees
+- Contract amendments system
+- Vehicle pickup/return system handled by agents
 
-## 📊 Auto-évaluation
+## 📊 Self-Assessment
 
-| Élément | Avancement |
-|--------|------------|
-| Architecture RESTful propre | ✅ 95%      |
-| Contrôleurs API Laravel | ✅ 95%      |
-| Sécurité (Sanctum, middleware, roles) | ✅ 95%      |
-| Relations Eloquent complexes | ✅ 95%      |
-| Génération de PDF / Emails | ✅ 95%      |
-| Seeder / Migrations complètes | ✅ 95%      |
-| Dockerisation | ✅ 95%      |
-| CI/CD GitLab | ✅ 95%      |
+| Element | Progress |
+|---------|----------|
+| Clean RESTful architecture | ✅ 95% |
+| Laravel API controllers | ✅ 95% |
+| Security (Sanctum, middleware, roles) | ✅ 95% |
+| Complex Eloquent relationships | ✅ 95% |
+| PDF generation / Emails | ✅ 95% |
+| Complete seeders / Migrations | ✅ 95% |
+| Dockerization | ✅ 95% |
+| GitLab CI/CD | ✅ 95% |
 
---> Il y a surement encore des bugs etc, mais l’essentiel des fonctionnalités est implémenté et testé.
+--> There are probably still some bugs, but most features are implemented and tested.
 
-## 👥 Répartition des tâches
+## 👥 Task Distribution
 
-| Fonctionnalité / Fichier | Rayane Rousseau | Sacha Faucquet |
-|--------------------------|-----------------|----------------|
-| API Laravel (modèles, contrôleurs, routes) | 10%             | 90%            |
-| Sécurité & Authentification (Sanctum, rôles) | 10%             | 90%            |
-| Génération PDF & mails | 20%             | 80%            |
-| Dockerisation & CI/CD | 100%            | 0%             |
-| Tests & Validation | 50%             | 50%            |
-| README, UML, Organisation GIT | 50%             | 50%            |
+| Feature / File | Rayane Rousseau | Sacha Faucquet |
+|----------------|-----------------|----------------|
+| Laravel API (models, controllers, routes) | 10% | 90% |
+| Security & Authentication (Sanctum, roles) | 10% | 90% |
+| PDF generation & emails | 20% | 80% |
+| Dockerization & CI/CD | 100% | 0% |
+| Testing & Validation | 50% | 50% |
+| README, UML, Git Organization | 50% | 50% |
 
-## 📐 Diagramme de classes
+## 🏗️ Architecture Overview
 
-```plantuml
-@startuml
-skinparam classAttributeIconSize 0
-hide empty members
-skinparam linetype ortho
+### Core Components
 
-enum EtatVoiture {
-DISPONIBLE
-RESERVEE
-EN_LOCATION
-EN_MAINTENANCE
-EN_REPARATION
-}
+**Entities:**
+- **User**: Base authentication entity with role-based access
+- **Client**: Customer information and booking history
+- **Agent**: Staff members assigned to specific agencies
+- **Car**: Vehicle inventory with status tracking
+- **Location (Rental)**: Booking and rental management
+- **Agency**: Rental locations and branch management
 
-enum RoleUser {
-CLIENT
-AGENT
-}
+**Key Features:**
+- **Authentication**: Token-based security with Laravel Sanctum
+- **Role Management**: Client, Agent, and Admin permission levels
+- **Booking System**: Multi-agency car reservations
+- **Document Management**: Automated PDF generation for contracts
+- **Notification System**: Email alerts with attachments
+- **Fleet Management**: Real-time vehicle status tracking
 
-enum StatutLocation {
-CONFIRMEE
-EN_COURS
-TERMINEE
-ANNULEE
-}
+### Database Design
 
-enum TypeDocument {
-FACTURE_PROVISOIRE
-CONTRAT_RETRAIT
-ETAT_RETOUR
-FACTURE_FINALE
-}
+The system uses a normalized database structure with:
+- User authentication and role management
+- Client profile and billing information
+- Vehicle inventory with categories and pricing
+- Booking system with pickup/return tracking
+- Document generation and storage
+- Amendment system for contract modifications
 
-class Agence {
-+id_agence: Integer
-+nom: String
-+adresse: String
-+ville: String
-+code_postal: String
-}
+## 🛠️ Installation & Setup
 
-class Categorie {
-+id_categorie: Integer
-+nom: String
-+description: String
-+tarif_journalier_base: Float
-}
-
-class Option {
-+id_option: Integer
-+nom: String
-+description: String
-+tarif_journalier: Float
-}
-
-class Garantie {
-+id_garantie: Integer
-+nom: String
-+description: String
-+tarif_journalier: Float
-}
-
-class Voiture {
-+id_voiture: Integer
-+immatriculation: String
-+marque: String
-+modele: String
-+annee: Integer
-+kilometrage: Integer
-+etat: EtatVoiture
-+id_agence: Integer
-+id_categorie: Integer
-}
-
-class User {
-+id_user: Integer
-+email: String
-+mot_de_passe_hash: String
-+role: RoleUser
-+date_creation: DateTime
-}
-
-class Client {
-+id_client: Integer
-+id_user: Integer
-+nom: String
-+prenom: String
-+telephone: String
-+date_naissance: Date
-+num_permis: String
-+date_delivrance_permis: Date
-+pays_delivrance_permis: String
-+adresse_facturation: String
-+code_postal_facturation: String
-+ville_facturation: String
-+pays_facturation: String
-}
-
-class Agent {
-+id_agent: Integer
-+id_user: Integer
-+nom: String
-+prenom: String
-+id_agence_affectation: Integer
-}
-
-class Location {
-+id_location: Integer
-+date_debut: DateTime
-+date_fin: DateTime
-+date_reservation: DateTime
-+montant_total_estime: Float
-+statut: StatutLocation
-+id_client: Integer
-+id_voiture_reservee: Integer
-+id_agence_depart: Integer
-+id_agence_retour: Integer
-+id_garantie: Integer
-}
-
-class Retrait {
-+id_retrait: Integer
-+id_location: Integer
-+date_heure_retrait: DateTime
-+kilometrage_depart: Integer
-+niveau_carburant_depart: String
-+etat_general_depart: String
-+observations_depart: String
-+id_user: Integer
-}
-
-class Retour {
-+id_retour: Integer
-+id_location: Integer
-+date_heure_retour: DateTime
-+kilometrage_retour: Integer
-+niveau_carburant_retour: String
-+etat_general_retour: String
-+observations_retour: String
-+id_user: Integer
-}
-
-class Avenant {
-+id_avenant: Integer
-+id_location: Integer
-+description: String
-+montant: Float
-+date_ajout: DateTime
-}
-
-class Document {
-+id_document: Integer
-+id_location: Integer
-+type_document: TypeDocument
-+chemin_fichier: String
-+date_generation: DateTime
-}
-
-User "1" -- "0..1" Client : est_un
-User "1" -- "0..1" Agent : est_un
-Agence "1" -- "*" Agent : affecte
-Agence "1" -- "*" Voiture : possède
-Categorie "1" -- "*" Voiture : classifie
-Client "1" -- "*" Location : effectue
-Location "1" -- "0..1" Retrait : concerne
-Location "1" -- "0..1" Retour : concerne
-Location "1" -- "*" Avenant : peut_avoir
-Location "1" -- "0..*" Document : genere
-Location "1" -- "0..1" Garantie : choisit
-Location "*" -- "*" Option : inclut
-Location "1" -- "1" Voiture : voiture_reservee
-Location "1" -- "1" Agence : agence_depart
-Location "0..1" -- "1" Agence : agence_retour
-User "1" -- "*" Retrait : effectue
-User "1" -- "*" Retour : effectue
-@enduml
-```
-
-## 🛠️ Installation & Lancement
-
-### 1. Prérequis
+### 1. Prerequisites
 
 - PHP >= 8.1
 - Composer
 - Laravel 10+
-- Docker (optionnel)
+- Docker (optional)
 
-### 2. Installer
+### 2. Installation
 
 ```bash
 composer install
@@ -237,10 +87,10 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Ensuite :
+Then run:
 
 ```bash
-php artisan migrate:fresh --seed
+php artisan migrate
 php artisan config:clear
 php artisan cache:clear
 php artisan route:clear
@@ -249,13 +99,46 @@ composer dump-autoload
 php artisan serve
 ```
 
-### 3. Docker (enregistré dans le registre de l’université)
+### 3. Docker (registered in university registry)
 
-> ⚠️ Vous devez être connecté à la connexion de l’université (pour faire fonctionner le registre dh-iutl.univ-artois.fr) 
+> ⚠️ You must be connected to the university network (to access the dh-iutl.univ-artois.fr registry)
 
 ```bash
 docker build -t dh-iutl.univ-artois.fr/location-voiture-api .
 docker run -p 8000:8000 dh-iutl.univ-artois.fr/location-voiture-api
 ```
 
----
+## 🔧 Technical Details
+
+### Technologies Used
+- **Laravel 10+**: PHP framework for API development
+- **Laravel Sanctum**: Token-based authentication
+- **Eloquent ORM**: Database relationships and queries
+- **Docker**: Containerization and deployment
+- **GitLab CI/CD**: Automated testing and deployment
+
+### Key API Features
+- **RESTful Design**: Standard HTTP methods and status codes
+- **Token Authentication**: Secure API access with Sanctum
+- **Role-Based Access**: Client, Agent, and Admin permissions
+- **PDF Generation**: Automated contract and receipt creation
+- **Email Integration**: Notifications with document attachments
+- **Multi-Agency Support**: Cross-location vehicle rentals
+- **Real-Time Status**: Vehicle availability tracking
+
+### Data Management
+- **Complex Relationships**: Multi-table joins and constraints
+- **Database Seeding**: Test data generation
+- **Migration System**: Version-controlled schema changes
+- **Validation**: Input sanitization and business rules
+- **Error Handling**: Consistent API response format
+
+## 🚀 Deployment
+
+The application is containerized with Docker and includes:
+- Automated CI/CD pipeline
+- University registry integration
+- Environment configuration management
+- Database migration handling
+
+This project demonstrates enterprise-level API development with Laravel, showcasing modern web development practices, security implementation, and collaborative software engineering.
