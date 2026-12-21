@@ -2,6 +2,10 @@
 
 This repository contains the backend API for our SAE S4.A.01 car rental project, developed in Laravel (RESTful). The API allows users to register, login, book cars, and enables agents/administrators to manage clients, vehicles, reservations, PDF documents, etc.
 
+![Reservation management in the Angular client that uses this API](images/frontend.png)
+
+*The API in use, through its Angular client: [location-voiture-angular](https://github.com/Rayane0001/location-voiture-angular).*
+
 ## 🚀 Overview
 
 The API offers robust features for managing a car rental fleet, including:
